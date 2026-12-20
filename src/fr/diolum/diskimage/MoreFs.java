@@ -1,0 +1,17 @@
+package fr.diolum.diskimage;
+
+/** Detection of the file systems added after the first ones (Apple, Unix, compressed Linux...). */
+final class MoreFs {
+    private MoreFs() { }
+
+    static FileSystem probe(DiskImage img, long start, long bytes) {
+        FileSystem fs = HfsFs.probe(img, start, bytes);
+        if (fs == null) fs = XfsFs.probe(img, start, bytes);
+        if (fs == null) fs = BtrfsFs.probe(img, start, bytes);
+        if (fs == null) fs = UfsFs.probe(img, start, bytes);
+        if (fs == null) fs = SquashFs.probe(img, start, bytes);
+        if (fs == null) fs = RomFs.probe(img, start, bytes);
+        if (fs == null) fs = VmfsFs.probe(img, start, bytes);
+        return fs;
+    }
+}

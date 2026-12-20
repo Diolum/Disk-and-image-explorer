@@ -1,0 +1,3999 @@
+# DiskImage Explorer : traduction anglaise.
+# langue : English
+#
+# Des couples de lignes : le texte français des sources, puis sa traduction.
+# Un texte absent de ce fichier reste affiché en français.
+
+"clé AES de "
+"AES key of "
+
+"HMAC-SHA256 indisponible dans ce Java : "
+"HMAC-SHA256 is not available in this Java: "
+
+"trousseau de clés absent"
+"keybag missing"
+
+"trousseau de clés illisible"
+"unreadable keybag"
+
+"trousseau de clés d'une version inconnue ("
+"keybag of an unknown version ("
+
+"clés du volume absentes du conteneur"
+"volume keys missing from the container"
+
+"SHA-256 indisponible dans ce Java"
+"SHA-256 is not available in this Java"
+
+"Volume APFS « "
+"APFS volume “"
+
+" » chiffré : mot de passe nécessaire"
+"” is encrypted: password required"
+
+"Conteneur APFS illisible : "
+"Unreadable APFS container: "
+
+"ce volume chiffre chaque fichier avec sa propre clé (iPhone, iPad) : non pris en charge"
+"this volume encrypts each file with its own key (iPhone, iPad): not supported"
+
+"le conteneur ne contient pas de trousseau de clés"
+"the container has no keybag"
+
+"Entrez le mot de passe d'un de ses utilisateurs, ou sa clé de secours."
+"Enter the password of one of its users, or its recovery key."
+
+"Indice enregistré avec le volume : "
+"Hint stored with the volume: "
+
+"Déverrouillage impossible : "
+"Cannot unlock: "
+
+"Mot de passe incorrect."
+"Wrong password."
+
+" Si ce disque est le disque interne d'un Mac à puce T2 ou "
+" If this disk is the internal disk of a Mac with a T2 chip or "
+
+"Apple Silicon, ses clés sont gardées par la puce du Mac : il ne se déverrouille que sur ce Mac."
+"Apple Silicon, its keys are held by the Mac's chip: it can only be unlocked on that Mac."
+
+"Mot de passe accepté, mais le contenu du volume ne se lit pas ("
+"Password accepted, but the volume contents cannot be read ("
+
+"APFS chiffré"
+"Encrypted APFS"
+
+"Système de fichiers"
+"File system"
+
+"APFS chiffré (verrouillé)"
+"Encrypted APFS (locked)"
+
+"Nom du volume"
+"Volume name"
+
+"Mot de passe"
+"Password"
+
+"Déverrouillage"
+"Unlocking"
+
+"impossible : "
+"not possible: "
+
+"arbre des fichiers APFS introuvable"
+"APFS file tree not found"
+
+"système"
+"system"
+
+"récupération"
+"recovery"
+
+"mémoire virtuelle"
+"virtual memory"
+
+"données"
+"data"
+
+"arbre APFS trop profond"
+"APFS tree too deep"
+
+"dossier racine APFS introuvable"
+"APFS root folder not found"
+
+" (sensible à la casse)"
+" (case-sensitive)"
+
+", chiffré, déverrouillé"
+", encrypted, unlocked"
+
+"Rôle"
+"Role"
+
+"Taille de bloc"
+"Block size"
+
+"Espace occupé"
+"Used space"
+
+"Fichiers, dossiers, liens"
+"Files, folders, links"
+
+"Dernière modification"
+"Last modified"
+
+"Durée"
+"Duration"
+
+"Début sur le disque"
+"Start on the disc"
+
+"ce n'est pas un fichier : "
+"not a file: "
+
+"elle compte 48 chiffres, en huit groupes de six ("
+"it has 48 digits, in eight groups of six ("
+
+" chiffres saisis)."
+" digits entered)."
+
+"le groupe "
+"group "
+
+" sur 8 contient une faute de frappe."
+" of 8 contains a typing error."
+
+"elle compte 48 chiffres, en huit groupes de six."
+"it has 48 digits, in eight groups of six."
+
+"il n'a ni mot de passe, ni clé de récupération, ni fichier de clé : sa clé n'existe que dans la puce TPM du PC"
+"it has no password, recovery key or key file: its key only exists in the PC's TPM chip"
+
+"Entrez son mot de passe, ou sa clé de récupération de 48 chiffres."
+"Enter its password, or its 48-digit recovery key."
+
+"Entrez son mot de passe."
+"Enter its password."
+
+"Entrez sa clé de récupération de 48 chiffres. Le mot de passe de la session Windows ne convient pas."
+"Enter its 48-digit recovery key. The Windows account password will not work."
+
+"Ce volume n'a ni mot de passe ni clé de récupération."
+"This volume has neither a password nor a recovery key."
+
+" Un fichier de clé .BEK convient aussi."
+" A .BEK key file also works."
+
+"Volume : "
+"Volume: "
+
+"Identifiants des clés de récupération : "
+"Recovery key IDs: "
+
+"Identifiant de la clé de récupération : "
+"Recovery key ID: "
+
+"BitLocker (verrouillé)"
+"BitLocker (locked)"
+
+"mot de passe, "
+"password, "
+
+"clé de récupération, "
+"recovery key, "
+
+"fichier de clé, "
+"key file, "
+
+"puce TPM, "
+"TPM chip, "
+
+"clé en clair (protection suspendue), "
+"clear key (protection suspended), "
+
+"Déverrouillage par"
+"Unlock methods"
+
+"Clé de récupération"
+"Recovery key"
+
+"Clé de récupération mal saisie : "
+"Recovery key mistyped: "
+
+"Clé de récupération refusée : ce n'est pas celle de ce volume. "
+"Recovery key rejected: it is not the key of this volume. "
+
+"Ce volume n'a pas de mot de passe : il faut sa clé de récupération de 48 chiffres"
+"This volume has no password: its 48-digit recovery key is needed"
+
+" ou son fichier de clé .BEK."
+" or its .BEK key file."
+
+"Ce fichier n'est pas un fichier de clé BitLocker (.BEK)."
+"This file is not a BitLocker key file (.BEK)."
+
+"Ce fichier de clé ("
+"This key file ("
+
+") n'est pas celui de ce volume."
+") does not belong to this volume."
+
+", protection suspendue : la clé est en clair sur le disque, rien à saisir"
+", protection suspended: the key is stored in clear on the disk, nothing to enter"
+
+"La clé du volume n'a pas pu être ouverte (informations BitLocker incomplètes)."
+"The volume key could not be opened (incomplete BitLocker information)."
+
+"sans chiffrement"
+"no encryption"
+
+"AES-CBC 128 bits avec diffuseur"
+"AES-CBC 128-bit with diffuser"
+
+"AES-CBC 256 bits avec diffuseur"
+"AES-CBC 256-bit with diffuser"
+
+"AES-CBC 128 bits"
+"AES-CBC 128-bit"
+
+"AES-CBC 256 bits"
+"AES-CBC 256-bit"
+
+"AES-XTS 128 bits"
+"AES-XTS 128-bit"
+
+"AES-XTS 256 bits"
+"AES-XTS 256-bit"
+
+"Méthode de chiffrement BitLocker inconnue (0x"
+"Unknown BitLocker encryption method (0x"
+
+"contenu non reconnu"
+"unrecognized contents"
+
+" (BitLocker désactivé)"
+" (BitLocker turned off)"
+
+"BitLocker présent mais désactivé, aucun mot de passe nécessaire"
+"BitLocker present but turned off, no password needed"
+
+"Clé du volume trop courte pour sa méthode de chiffrement."
+"Volume key too short for its encryption method."
+
+"volume BitLocker déverrouillé ("
+"unlocked BitLocker volume ("
+
+"un volume BitLocker déverrouillé est en lecture seule"
+"an unlocked BitLocker volume is read-only"
+
+"adresse Btrfs hors des morceaux connus"
+"Btrfs address outside the known chunks"
+
+"arbre Btrfs trop profond"
+"Btrfs tree too deep"
+
+"sous-volume Btrfs "
+"Btrfs subvolume "
+
+"racine Btrfs introuvable"
+"Btrfs root not found"
+
+"compression Btrfs "
+"Btrfs compression "
+
+" non prise en charge"
+" not supported"
+
+"Taille des nœuds"
+"Node size"
+
+"Génération"
+"Generation"
+
+"fichiers retrouvés"
+"recovered files"
+
+"Fichiers retrouvés"
+"Recovered files"
+
+"Zone parcourue"
+"Scanned area"
+
+"un fichier effacé peut avoir été en partie écrasé ; les noms d'origine sont perdus"
+"a deleted file may have been partly overwritten; the original names are lost"
+
+"Images : JPEG, PNG, GIF, BMP, TIFF, WebP, HEIC, SVG, Photoshop (PSD, PSB)"
+"Images: JPEG, PNG, GIF, BMP, TIFF, WebP, HEIC, SVG, Photoshop (PSD, PSB)"
+
+"Photos RAW : CR2, CR3, NEF, ARW, DNG, ORF, RW2, RAF, PEF, SRW"
+"RAW photos: CR2, CR3, NEF, ARW, DNG, ORF, RW2, RAF, PEF, SRW"
+
+"Documents : PDF, Word, Excel, PowerPoint, OpenDocument, Pages, Numbers, Keynote, RTF, EPUB, Outlook, Visio"
+"Documents: PDF, Word, Excel, PowerPoint, OpenDocument, Pages, Numbers, Keynote, RTF, EPUB, Outlook, Visio"
+
+"Plans, CAO et 3D : AutoCAD (DWG), Revit (RVT, RFA), 3MF, STL, OBJ"
+"Drawings, CAD and 3D: AutoCAD (DWG), Revit (RVT, RFA), 3MF, STL, OBJ"
+
+"Archives : ZIP, RAR, 7z, TAR, GZIP, JAR, APK"
+"Archives: ZIP, RAR, 7z, TAR, GZIP, JAR, APK"
+
+"Programmes : EXE, DLL, SYS (Windows), sources et classes Java"
+"Programs: EXE, DLL, SYS (Windows), Java sources and classes"
+
+"Images de disque : ISO, DMG, VMDK, VDI, VHD, VHDX, QCOW2, E01, IMG"
+"Disk images: ISO, DMG, VMDK, VDI, VHD, VHDX, QCOW2, E01, IMG"
+
+"Son et vidéo : MP3, WAV, OGG, WMA, MP4, MOV, AVI, MKV, WebM, WMV"
+"Audio and video: MP3, WAV, OGG, WMA, MP4, MOV, AVI, MKV, WebM, WMV"
+
+"Bases de données SQLite"
+"SQLite databases"
+
+"arrêté"
+"stopped"
+
+"trop long"
+"too long"
+
+" au secteur "
+" at sector "
+
+"fin du disque"
+"end of disk"
+
+" : partition illisible, parcourue en entier"
+": unreadable partition, scanned in full"
+
+") : espace libre inconnu, partition non parcourue"
+"): free space unknown, partition not scanned"
+
+" d'espace libre"
+" of free space"
+
+"Aucune partition : le disque entier est parcouru"
+"No partition: the whole disk is scanned"
+
+" hors des partitions"
+" outside the partitions"
+
+"entier RAR invalide"
+"invalid RAR integer"
+
+"données compressées "
+"compressed data, "
+
+" endommagées"
+": damaged"
+
+"bzip2 « randomisé » non pris en charge"
+"“randomized” bzip2 not supported"
+
+"bloc LZFSE de type inconnu"
+"LZFSE block of unknown type"
+
+"filtre XZ non pris en charge ("
+"unsupported XZ filter ("
+
+"fichier compressé sans en-tête decmpfs"
+"compressed file without a decmpfs header"
+
+"resource fork absente"
+"resource fork missing"
+
+"compression macOS de type "
+"macOS compression type "
+
+"Image : "
+"Image: "
+
+"les images de CD et de DVD sont en lecture seule"
+"CD and DVD images are read-only"
+
+"choisissez un autre fichier que l'image ouverte"
+"choose a file other than the open image"
+
+"Image d'un volume seul ("
+"Image of a single volume ("
+
+"), sans table de partitions"
+"), no partition table"
+
+"Table de partitions Apple (APM)"
+"Apple partition map (APM)"
+
+"Étiquette de disque Sun"
+"Sun disk label"
+
+"En-tête de volume SGI"
+"SGI volume header"
+
+"Secteur 0 (MBR de protection) effacé ou endommagé : la table GPT a été lue quand même"
+"Sector 0 (protective MBR) erased or damaged: the GPT table was read anyway"
+
+"Étiquette de disque BSD"
+"BSD disklabel"
+
+"Table de partitions Amiga (RDB)"
+"Amiga partition table (RDB)"
+
+"Table de partitions Atari (AHDI)"
+"Atari partition table (AHDI)"
+
+"Volume physique LVM2"
+"LVM2 physical volume"
+
+"Membre de RAID Linux : "
+"Linux RAID member: "
+
+"Image de CD ou de DVD ("
+"CD or DVD image ("
+
+"Image vide."
+"Empty image."
+
+"données non reconnues"
+"unrecognized data"
+
+"Aucune partition ni aucun système de fichiers reconnu : essayer la recherche des partitions perdues"
+"No partition or file system recognized: try the lost partition search"
+
+" ou celle des fichiers effacés (bouton Récupérer)"
+" or the deleted file search (Recover button)"
+
+"ce volume n'est pas verrouillé"
+"this volume is not locked"
+
+"verrouillée : copiée telle quelle, encore chiffrée"
+"locked: copied as is, still encrypted"
+
+"déverrouillée : copiée déchiffrée"
+"unlocked: copied decrypted"
+
+"déverrouillée, mais copiée telle quelle, encore chiffrée"
+"unlocked, but copied as is, still encrypted"
+
+" déverrouillé : "
+" unlocked: "
+
+"piste de données non reconnue"
+"unrecognized data track"
+
+", secteur "
+", sector "
+
+"Partition Apple "
+"Apple partition "
+
+" (CD hybride) : "
+" (hybrid CD): "
+
+" (CD hybride)"
+" (hybrid CD)"
+
+"Partie Mac du CD illisible : "
+"Mac part of the CD unreadable: "
+
+"Aucune piste lisible dans cette image de disque."
+"No readable track in this disc image."
+
+"Table GPT du début du disque endommagée : la copie de secours (fin du disque) a été utilisée"
+"GPT table at the start of the disk damaged: the backup copy (end of disk) was used"
+
+"Table GPT endommagée (sommes de contrôle fausses) : contenu à vérifier"
+"GPT table damaged (bad checksums): contents to be checked"
+
+"Table de partitions GPT, "
+"GPT partition table, "
+
+"partition système EFI"
+"EFI system partition"
+
+"table MBR"
+"MBR table"
+
+"amorçage BIOS"
+"BIOS boot"
+
+"réservée Microsoft"
+"Microsoft reserved"
+
+"données Microsoft"
+"Microsoft data"
+
+"récupération Windows"
+"Windows recovery"
+
+"métadonnées de disque dynamique Windows (LDM)"
+"Windows dynamic disk metadata (LDM)"
+
+"données de disque dynamique Windows (LDM)"
+"Windows dynamic disk data (LDM)"
+
+"espaces de stockage Windows"
+"Windows Storage Spaces"
+
+"données Linux"
+"Linux data"
+
+"racine Linux (x86-64)"
+"Linux root (x86-64)"
+
+"racine Linux (x86)"
+"Linux root (x86)"
+
+"racine Linux (ARM64)"
+"Linux root (ARM64)"
+
+"/home Linux"
+"Linux /home"
+
+"/srv Linux"
+"Linux /srv"
+
+"/boot Linux"
+"Linux /boot"
+
+"RAID Linux"
+"Linux RAID"
+
+"LUKS (chiffré)"
+"LUKS (encrypted)"
+
+"amorçage Apple"
+"Apple boot"
+
+"récupération Apple"
+"Apple recovery"
+
+"UFS Apple"
+"Apple UFS"
+
+"amorçage FreeBSD"
+"FreeBSD boot"
+
+"UFS FreeBSD"
+"FreeBSD UFS"
+
+"ZFS FreeBSD"
+"FreeBSD ZFS"
+
+"racine Solaris"
+"Solaris root"
+
+"données OpenBSD"
+"OpenBSD data"
+
+"FFS NetBSD"
+"NetBSD FFS"
+
+"réservée VMware"
+"VMware reserved"
+
+"noyau ChromeOS"
+"ChromeOS kernel"
+
+"racine ChromeOS"
+"ChromeOS root"
+
+"FAT cachée"
+"hidden FAT"
+
+"NTFS ou exFAT"
+"NTFS or exFAT"
+
+"NTFS caché"
+"hidden NTFS"
+
+"diagnostic constructeur"
+"manufacturer diagnostics"
+
+"disque dynamique Windows (LDM)"
+"Windows dynamic disk (LDM)"
+
+"Unix SCO"
+"SCO Unix"
+
+"swap Linux ou Solaris"
+"swap Linux or Solaris"
+
+"partition étendue Linux"
+"Linux extended partition"
+
+"Linux (texte)"
+"Linux (plaintext)"
+
+"amorçage Solaris"
+"Solaris boot"
+
+"données brutes"
+"raw data"
+
+"utilitaires Dell"
+"Dell utilities"
+
+"protection GPT"
+"GPT protective"
+
+" : étiquette "
+": label "
+
+" : volume physique LVM2, "
+": LVM2 physical volume, "
+
+" volumes logiques"
+" logical volumes"
+
+"Volume logique "
+"Logical volume "
+
+" : membre de "
+": member of "
+
+" : conteneur APFS, "
+": APFS container, "
+
+"BitLocker (chiffré, informations de clés illisibles)"
+"BitLocker (encrypted, key information unreadable)"
+
+"LUKS (chiffré, non pris en charge)"
+"LUKS (encrypted, not supported)"
+
+"LVM (non pris en charge)"
+"LVM (not supported)"
+
+"ReFS (non pris en charge)"
+"ReFS (not supported)"
+
+"F2FS (non pris en charge)"
+"F2FS (not supported)"
+
+"Minix (non pris en charge)"
+"Minix (not supported)"
+
+"JFS (non pris en charge)"
+"JFS (not supported)"
+
+"ReiserFS (non pris en charge)"
+"ReiserFS (not supported)"
+
+"ZFS (non pris en charge)"
+"ZFS (not supported)"
+
+"VMFS : "
+"VMFS: "
+
+" (non reconnu)"
+" (unrecognized)"
+
+"Partition SCO au secteur "
+"SCO partition at sector "
+
+", aucun système de fichiers reconnu dans ses divisions"
+", no file system recognized in its divisions"
+
+", zone réservée de "
+", reserved area of "
+
+"sans système de fichiers"
+"no file system"
+
+"Lecture de /dev impossible : "
+"Cannot read /dev: "
+
+"Lecture de /etc/default/filesys impossible : "
+"Cannot read /etc/default/filesys: "
+
+"demande refusée : "
+"request refused: "
+
+"ce format d'image est en lecture seule"
+"this image format is read-only"
+
+"Fichier introuvable : "
+"File not found: "
+
+"Format VMDK ESX (COWD) non pris en charge."
+"ESX VMDK format (COWD) not supported."
+
+"Aucun disque VMDK trouvé dans l'archive OVA."
+"No VMDK disk found in the OVA archive."
+
+" (image brute, "
+" (raw image, "
+
+"fichier en lecture seule : "
+"read-only file: "
+
+"écriture hors du disque"
+"write outside the disk"
+
+"zone vide"
+"empty area"
+
+"descripteur VMDK avec une zone vide (ZERO) : modification sur place impossible"
+"VMDK descriptor with an empty extent (ZERO): cannot be modified in place"
+
+"dossier illisible : "
+"unreadable folder: "
+
+"Périphérique caractère"
+"Character device"
+
+"Périphérique bloc"
+"Block device"
+
+"Tube nommé"
+"Named pipe"
+
+"image EWF incomplète (volume ou tables absents)"
+"incomplete EWF image (volume or tables missing)"
+
+" (image EnCase/EWF"
+" (EnCase/EWF image"
+
+"secteur d'amorce exFAT invalide"
+"invalid exFAT boot sector"
+
+"dossier racine exFAT invalide"
+"invalid exFAT root folder"
+
+"à vérifier (non démonté proprement)"
+"needs checking (not cleanly unmounted)"
+
+" (clusters de "
+" (clusters of "
+
+"Étiquette"
+"Label"
+
+"État"
+"State"
+
+"chaîne de clusters interrompue"
+"broken cluster chain"
+
+"taille de bloc ext invalide"
+"invalid ext block size"
+
+"superbloc ext invalide"
+"invalid ext superblock"
+
+"la racine ext n'est pas un dossier"
+"the ext root is not a folder"
+
+"non démonté proprement (journal non rejoué)"
+"not cleanly unmounted (journal not replayed)"
+
+"non démonté proprement"
+"not cleanly unmounted"
+
+" blocs de "
+" blocks of "
+
+"Dernière écriture"
+"Last written"
+
+"numéro d'inode invalide ("
+"invalid inode number ("
+
+"arbre d'extents endommagé"
+"damaged extent tree"
+
+"arbre d'extents trop profond"
+"extent tree too deep"
+
+"bloc d'index hors limites"
+"index block out of range"
+
+"fichier chiffré (fscrypt), contenu illisible"
+"encrypted file (fscrypt), contents unreadable"
+
+"fichier « inline » de plus de 60 octets, non pris en charge"
+"“inline” file larger than 60 bytes, not supported"
+
+"adresse de bloc hors limites"
+"block address out of range"
+
+"le journal de cette partition ext n'a pas été rejoué (système arrêté brutalement) : la monter une fois sous Linux, ou lancer e2fsck, avant de la modifier"
+"the journal of this ext partition has not been replayed (system stopped abruptly): mount it once under Linux, or run e2fsck, before modifying it"
+
+"la partition ext est marquée comme contenant des erreurs : lancer e2fsck avant de la modifier"
+"the ext partition is marked as containing errors: run e2fsck before modifying it"
+
+"cette partition ext utilise des options non prises en charge pour la modification (quotas, bigalloc, casefold...)"
+"this ext partition uses features that are not supported for modification (quotas, bigalloc, casefold...)"
+
+"type de somme de contrôle ext inconnu"
+"unknown ext checksum type"
+
+"espace libre insuffisant dans la partition"
+"not enough free space in the partition"
+
+"plus aucun inode libre dans la partition"
+"no free inode left in the partition"
+
+"fichier trop fragmenté pour cet outil (plus de "
+"file too fragmented for this tool (more than "
+
+"fichier trop grand"
+"file too large"
+
+"dossier « inline » : modification non prise en charge"
+"“inline” folder: modification not supported"
+
+"dossier chiffré : modification impossible"
+"encrypted folder: cannot be modified"
+
+"dossier non modifiable (huge_file)"
+"folder cannot be modified (huge_file)"
+
+"dossier ext endommagé (entrées . et .. absentes)"
+"damaged ext folder (. and .. entries missing)"
+
+"élément illisible : "
+"unreadable item: "
+
+"un élément porte déjà ce nom : "
+"an item with this name already exists: "
+
+"fichier trop grand pour cette partition : "
+"file too large for this partition: "
+
+"fichier source plus court que prévu : "
+"source file shorter than expected: "
+
+"fichier non modifiable (huge_file)"
+"file cannot be modified (huge_file)"
+
+"élément introuvable : "
+"item not found: "
+
+"Extraction interrompue."
+"Extraction interrupted."
+
+"La partition "
+"Partition "
+
+" ne contient pas de système de fichiers lisible."
+" does not contain a readable file system."
+
+"erreur de lecture"
+"read error"
+
+"lien remplacé par une copie du fichier visé"
+"link replaced by a copy of the target file"
+
+"lien vers un dossier, non recopié"
+"link to a folder, not copied"
+
+"lien dont la cible est introuvable"
+"link whose target cannot be found"
+
+"lien non recopié"
+"link not copied"
+
+"fichier spécial, non copié"
+"special file, not copied"
+
+"nom impossible à écrire sur cet ordinateur"
+"name cannot be written on this computer"
+
+"Erreur : "
+"Error: "
+
+"chemin;type;taille;modifié le;droits;uid;gid;inode;cible du lien;nom extrait;remarque"
+"path;type;size;modified;mode;uid;gid;inode;link target;extracted name;note"
+
+"périphérique "
+"device "
+
+"trop de noms courts semblables"
+"too many similar short names"
+
+"le dossier racine est plein ("
+"the root folder is full ("
+
+" entrées)"
+" entries)"
+
+"nom trop long : "
+"name too long: "
+
+"un nom ne peut pas finir par un point ou une espace"
+"a name cannot end with a dot or a space"
+
+"fichier de plus de 4 Go, trop grand pour la FAT : "
+"file larger than 4 GB, too large for FAT: "
+
+"impossible de supprimer la racine"
+"the root cannot be deleted"
+
+"les partitions "
+"partitions of type "
+
+" sont en lecture seule dans cet outil"
+" are read-only in this tool"
+
+"nom invalide : « "
+"invalid name: “"
+
+"caractère interdit dans le nom : « "
+"forbidden character in the name: “"
+
+"Modifié le"
+"Modified"
+
+"Propriétaire"
+"Owner"
+
+"Cible du lien"
+"Link target"
+
+"Aucune image ouverte"
+"No image open"
+
+"Remplacer les liens symboliques par une copie du fichier visé"
+"Replace symbolic links with a copy of the target file"
+
+"Ouvrir une image..."
+"Open an image..."
+
+"Ouvrir un disque de l'ordinateur..."
+"Open a disk of this computer..."
+
+"Rechercher des fichiers effacés..."
+"Search for deleted files..."
+
+"Rechercher les fichiers effacés dans les zones libres du disque"
+"Search for deleted files in the free areas of the disk"
+
+"Rechercher des partitions perdues..."
+"Search for lost partitions..."
+
+"Créer une image ou convertir..."
+"Create an image or convert..."
+
+"Déverrouiller un volume chiffré..."
+"Unlock an encrypted volume..."
+
+"Récupérer des fichiers effacés ou des partitions perdues"
+"Recover deleted files or lost partitions"
+
+"Extraire la sélection..."
+"Extract selection..."
+
+"Tout extraire..."
+"Extract all..."
+
+"Précédent"
+"Back"
+
+"Dossier parent"
+"Parent folder"
+
+"Coup d'œil"
+"Quick Look"
+
+"Autoriser la modification de l'image (ajouter, renommer, supprimer)"
+"Allow the image to be modified (add, rename, delete)"
+
+"Ajouter des fichiers..."
+"Add files..."
+
+"Nouveau dossier..."
+"New folder..."
+
+"Enregistrer les modifications"
+"Save changes"
+
+"Enregistrer sous une nouvelle image..."
+"Save as a new image..."
+
+"Annuler les modifications"
+"Discard changes"
+
+"Icônes"
+"Icons"
+
+"Panneau d'aperçu"
+"Preview panel"
+
+"Ouvrir un fichier de n'importe quel type..."
+"Open a file of any type..."
+
+"Édition"
+"Edit"
+
+"Présentation"
+"View"
+
+"Mode d'emploi"
+"User guide"
+
+"À propos"
+"About"
+
+"Tout extraire"
+"Extract all"
+
+"Créer image"
+"Create image"
+
+"Récupérer"
+"Recover"
+
+"Nouveau dossier"
+"New folder"
+
+"Présentation par icônes"
+"Icon view"
+
+"Présentation par liste"
+"List view"
+
+"Afficher ou masquer le panneau d'aperçu"
+"Show or hide the preview panel"
+
+"Rechercher dans la partition affichée (les caractères * et ? sont acceptés), puis Entrée"
+"Search the displayed partition (* and ? wildcards are accepted), then press Enter"
+
+"Aller à la cible du lien"
+"Go to link target"
+
+"<html><center><b style='font-size:15pt'>Aucune image ouverte</b><br><br>"
+"<html><center><b style='font-size:15pt'>No image open</b><br><br>"
+
+"Glissez ici une image de disque (VMDK, VDI, VHD, DMG, ISO, IMG...)<br>ou utilisez le bouton « Ouvrir ».</center></html>"
+"Drop a disk image here (VMDK, VDI, VHD, DMG, ISO, IMG...)<br>or use the “Open” button.</center></html>"
+
+"Ouvrir une image de disque"
+"Open a disk image"
+
+"Ouvrir un fichier (tous les types)"
+"Open a file (all types)"
+
+"Images de disque (img, vmdk, vdi, vhd, vhdx, qcow2, dmg, iso, nrg, bin, rom, E01...)"
+"Disk images (img, vmdk, vdi, vhd, vhdx, qcow2, dmg, iso, nrg, bin, rom, E01...)"
+
+"Ouvrez d'abord une image ou un disque."
+"Open an image or a disk first."
+
+"Fichiers effacés"
+"Deleted files"
+
+"<html><div style='width:430px'>Les fichiers effacés restent souvent sur le disque tant que leur place "
+"<html><div style='width:430px'>Deleted files often remain on the disk until their space "
+
+"n'a pas été réutilisée. La recherche parcourt les zones libres et reconnaît les fichiers à leur contenu. Les noms "
+"is reused. The search scans the free areas and recognizes files by their contents. The original "
+
+"d'origine sont perdus : les fichiers retrouvés sont rangés par type. Le disque n'est pas modifié.</div></html>"
+"names are lost: recovered files are sorted by type. The disk is not modified.</div></html>"
+
+"ZONE À PARCOURIR"
+"AREA TO SCAN"
+
+"Zones libres de tout le disque (espace libre des partitions FAT, "
+"Free areas of the whole disk (free space of FAT, "
+
+"exFAT, NTFS, ext, partitions illisibles et zones hors partitions)"
+"exFAT, NTFS and ext partitions, unreadable partitions and areas outside partitions)"
+
+"Espace libre de la partition affichée"
+"Free space of the displayed partition"
+
+"Espace libre de la partition "
+"Free space of partition "
+
+"Tout le disque, secteur par secteur (retrouve aussi les fichiers existants)"
+"The whole disk, sector by sector (also finds existing files)"
+
+"TYPES DE FICHIERS"
+"FILE TYPES"
+
+"Rechercher des fichiers effacés"
+"Search for deleted files"
+
+"Lancer la recherche"
+"Start search"
+
+"Recherche de fichiers effacés"
+"Deleted file search"
+
+"Préparation..."
+"Preparing..."
+
+"Arrêter"
+"Stop"
+
+"Arrêt en cours..."
+"Stopping..."
+
+"espace libre de "
+"free space of "
+
+"tout le disque"
+"the whole disk"
+
+"zones libres du disque"
+"free areas of the disk"
+
+", reste environ "
+", time left about "
+
+" fichiers retrouvés"
+" files found"
+
+" fichier retrouvé"
+" file found"
+
+"Examen d'un fichier "
+"Examining a file "
+
+"Aucun fichier retrouvé dans "
+"No file found in "
+
+", recherche arrêtée avant la fin"
+", search stopped before the end"
+
+" fichiers retrouvés dans "
+" files found in "
+
+". Ils peuvent être prévisualisés, glissés ou extraits."
+". They can be previewed, dragged or extracted."
+
+"Recherche impossible : "
+"Search failed: "
+
+"Volume chiffré"
+"Encrypted volume"
+
+"Ce disque ne contient pas de volume chiffré à déverrouiller.\nLes volumes BitLocker et APFS "
+"This disk has no encrypted volume to unlock.\nBitLocker and encrypted APFS "
+
+"chiffrés se déverrouillent ici ; LUKS n'est pas pris en charge."
+"volumes can be unlocked here; LUKS is not supported."
+
+"Volume à déverrouiller :"
+"Volume to unlock:"
+
+"Volume chiffré "
+"Encrypted volume "
+
+"Ce volume ne peut pas être déverrouillé ici : "
+"This volume cannot be unlocked here: "
+
+"Afficher ce qui est saisi"
+"Show what is typed"
+
+"<html><div style='width:360px'>Le volume "
+"<html><div style='width:360px'>Volume "
+
+" est chiffré ("
+" is encrypted ("
+
+" Ce que vous saisissez sert à lire le "
+" What you type is only used to read the "
+
+"volume : rien n'est enregistré ni écrit sur le disque.</div></html>"
+"volume: nothing is saved or written to the disk.</div></html>"
+
+"Déverrouiller"
+"Unlock"
+
+"Fichier de clé .BEK..."
+".BEK key file..."
+
+"Fichier de clé BitLocker (.BEK)"
+"BitLocker key file (.BEK)"
+
+"Déverrouillage de "
+"Unlocking "
+
+" déverrouillé ("
+" unlocked ("
+
+"). Le disque n'a pas été modifié."
+"). The disk has not been modified."
+
+"Partitions perdues"
+"Lost partitions"
+
+"Un CD ou un DVD n'a pas de table de partitions."
+"A CD or DVD has no partition table."
+
+"<html><div style='width:430px'>Une partition supprimée, ou dont la table de partitions est effacée ou "
+"<html><div style='width:430px'>A deleted partition, or one whose partition table is erased or "
+
+"endommagée, reste en général intacte sur le disque. La recherche repère le début des systèmes de fichiers connus, "
+"damaged, usually remains intact on the disk. The search locates the start of known file systems, "
+
+"vérifie que leur contenu se lit, et sait utiliser les copies de secours quand le début d'une partition est détruit. "
+"checks that their contents can be read, and can use the backup copies when the start of a partition is destroyed. "
+
+"Les partitions retrouvées sont ajoutées à la liste de gauche. Le disque n'est pas modifié.</div></html>"
+"Partitions found are added to the list on the left. The disk is not modified.</div></html>"
+
+"Rapide : aux endroits où une partition commence d'ordinaire"
+"Quick: at the places where a partition usually starts"
+
+"Approfondie : tous les secteurs du disque (aussi longue qu'une "
+"Deep: every sector of the disk (as long as a "
+
+"lecture complète)"
+"full read)"
+
+"Rechercher des partitions perdues"
+"Search for lost partitions"
+
+"Recherche des partitions perdues"
+"Lost partition search"
+
+" examinés, "
+" examined, "
+
+" partitions retrouvées"
+" partitions found"
+
+" partition retrouvée"
+" partition found"
+
+"Aucune partition perdue trouvée"
+"No lost partition found"
+
+" avant l'arrêt de la recherche."
+" before the search was stopped."
+
+".\nLa recherche approfondie examine tous les secteurs : elle retrouve aussi les partitions "
+".\nThe deep search examines every sector: it also finds partitions "
+
+"qui commencent à un endroit inhabituel."
+"that start at an unusual place."
+
+"Premier secteur"
+"First sector"
+
+" avant l'arrêt de la recherche"
+" before the search was stopped"
+
+". Celles qui sont cochées seront ajoutées à la liste de gauche, où "
+". The checked ones will be added to the list on the left, where "
+
+"leur contenu s'explore, s'extrait et se copie dans une image comme celui des autres. Rien n'est écrit sur le disque."
+"their contents can be browsed, extracted and copied to an image like any other. Nothing is written to the disk."
+
+"Partitions perdues retrouvées"
+"Lost partitions found"
+
+"Ajouter à la liste"
+"Add to the list"
+
+"Partition perdue retrouvée au secteur "
+"Lost partition found at sector "
+
+" partitions perdues ajoutées"
+" lost partitions added"
+
+" partition perdue ajoutée"
+" lost partition added"
+
+" à la liste. Le disque n'a pas été modifié."
+" to the list. The disk has not been modified."
+
+"Créer une image"
+"Create an image"
+
+"Disque entier : "
+"Whole disk: "
+
+"Image entière : "
+"Whole image: "
+
+"Ne pas copier l'espace libre des partitions FAT, exFAT, NTFS et ext"
+"Do not copy the free space of FAT, exFAT, NTFS and ext partitions"
+
+"Relire l'image après l'écriture pour la vérifier"
+"Read the image back after writing to verify it"
+
+"Copie le disque, ou une seule de ses partitions, dans un "
+"Copies the disk, or a single partition, to an "
+
+"fichier image, à enregistrer sur un autre disque que celui qui est copié."
+"image file, to be saved on a different disk from the one being copied."
+
+"Copie l'image ouverte, ou une seule de ses partitions, dans un nouveau fichier : c'est aussi la façon "
+"Copies the open image, or a single partition, to a new file: this is also the way "
+
+"de la convertir dans un autre format."
+"to convert it to another format."
+
+" La source n'est pas modifiée."
+" The source is not modified."
+
+" Les modifications non enregistrées sont comprises dans la copie."
+" Unsaved changes are included in the copy."
+
+"\">Les trois premiers formats ne "
+"\">The first three formats do not "
+
+"stockent pas les zones vides : le fichier est plus petit que le disque et redonne pourtant son contenu exact. Pour "
+"store empty areas: the file is smaller than the disk yet gives back its exact contents. To "
+
+"réécrire une telle image sur un disque, la convertir d'abord en image brute IMG avec cette même fenêtre.</font></div></html>"
+"write such an image back to a disk, first convert it to a raw IMG image with this same window.</font></div></html>"
+
+"\">Image plus petite, mais les "
+"\">Smaller image, but "
+
+"fichiers effacés ne pourront plus y être recherchés. Sans effet sur une partition non démontée proprement.</font></div></html>"
+"deleted files can no longer be searched for in it. No effect on a partition that was not cleanly unmounted.</font></div></html>"
+
+"Créer une image du disque"
+"Create an image of the disk"
+
+"Créer une image ou convertir"
+"Create an image or convert"
+
+"Choisir le fichier..."
+"Choose file..."
+
+"Format impossible : "
+"Format not possible: "
+
+"Fichier image à créer (."
+"Image file to create (."
+
+"La destination doit être un autre fichier que l'image ouverte."
+"The destination must be a different file from the open image."
+
+" existe déjà. Le remplacer ?"
+" already exists. Replace it?"
+
+"Une image brute peut occuper jusqu'à "
+"A raw image can take up to "
+
+", et il reste "
+", and only "
+
+" à cet endroit.\nContinuer quand même ?"
+" is free at this location.\nContinue anyway?"
+
+"Création de "
+"Creating "
+
+"Image créée : "
+"Image created: "
+
+".<br>Durée : "
+".<br>Duration: "
+
+". Empreinte MD5 du contenu : "
+". MD5 of the contents: "
+
+"<br><br>Le disque source a des secteurs illisibles : il est sans doute en fin de vie."
+"<br><br>The source disk has unreadable sectors: it is probably failing."
+
+"Ouvrir l'image créée"
+"Open the created image"
+
+"Image créée"
+"Image created"
+
+"Disques de l'ordinateur"
+"Disks of this computer"
+
+"Recherche des disques..."
+"Looking for disks..."
+
+"Aucun disque trouvé."
+"No disk found."
+
+"Les disques sont lus sans jamais être modifiés."
+"Disks are read and never modified."
+
+"Liste impossible : "
+"Cannot list disks: "
+
+"<html>Choisissez un disque : il sera lu directement, même si macOS ou Windows ne savent pas "
+"<html>Choose a disk: it will be read directly, even if macOS or Windows cannot "
+
+"ouvrir ses partitions. La lecture demande les droits d'administrateur.</html>"
+"open its partitions. Reading requires administrator rights.</html>"
+
+"\n\nLe mot de passe d'un administrateur va être demandé.\n"
+"\n\nAn administrator password will be requested.\n"
+
+"Il sert seulement à lire les disques, qui ne sont jamais modifiés."
+"It is only used to read the disks, which are never modified."
+
+"Droits d'administrateur"
+"Administrator rights"
+
+"En attente du mot de passe administrateur..."
+"Waiting for the administrator password..."
+
+"Mot de passe annulé."
+"Password cancelled."
+
+"Le lecteur de disques n'a pas pu démarrer :\n"
+"The disk reader could not start:\n"
+
+"\n\nRelancer DiskImage Explorer avec les droits d'administrateur ?\n"
+"\n\nRestart DiskImage Explorer with administrator rights?\n"
+
+"Windows va demander l'autorisation ; une nouvelle fenêtre s'ouvrira sur ce disque."
+"Windows will ask for permission; a new window will open on this disk."
+
+"DiskImage Explorer a été relancé en administrateur."
+"DiskImage Explorer has been restarted as administrator."
+
+"Relance annulée."
+"Restart cancelled."
+
+"Relance impossible : "
+"Restart failed: "
+
+"Ouverture de "
+"Opening "
+
+"Ouverture impossible"
+"Cannot open"
+
+"erreur : "
+"error: "
+
+"Volume chiffré : son mot de passe est nécessaire pour le lire (menu Fichier, Déverrouiller un volume chiffré)."
+"Encrypted volume: its password is needed to read it (File menu, Unlock an encrypted volume)."
+
+" : pas de système de fichiers lisible"
+": no readable file system"
+
+" éléments"
+" items"
+
+" élément"
+" item"
+
+"Résultats de la recherche"
+"Search results"
+
+"Recherche de « "
+"Searching for “"
+
+" » dans "
+"” in "
+
+" résultats..."
+" results..."
+
+" résultats"
+" results"
+
+" (liste limitée)"
+" (list truncated)"
+
+" pour « "
+" for “"
+
+"Cette partition ne peut pas être modifiée : "
+"This partition cannot be modified: "
+
+"Pour ajouter ces fichiers dans l'image, il faut activer la modification.\n"
+"To add these files to the image, modification must be enabled.\n"
+
+"L'activer maintenant ?"
+"Enable it now?"
+
+"Ajouter des fichiers"
+"Add files"
+
+"Sélection trop grosse pour être glissée : utiliser « Extraire »."
+"Selection too large to be dragged: use “Extract”."
+
+"Lien vers "
+"Link to "
+
+"Explore, extrait et modifie les images de disque : disques virtuels (VMDK, VDI, VHD, VHDX,\n"
+"Browses, extracts and edits disk images: virtual disks (VMDK, VDI, VHD, VHDX,\n"
+
+"QCOW2, Parallels, DMG, E01...), images brutes, CD et DVD (ISO, NRG, BIN/CUE),\n"
+"QCOW2, Parallels, DMG, E01...), raw images, CDs and DVDs (ISO, NRG, BIN/CUE),\n"
+
+"avec leurs partitions (MBR, GPT, Apple, BSD, Sun, SGI, Amiga, Atari, LVM, SCO)\n"
+"with their partitions (MBR, GPT, Apple, BSD, Sun, SGI, Amiga, Atari, LVM, SCO)\n"
+
+"et leurs systèmes de fichiers (SCO HTFS et EAFS, NTFS, exFAT, FAT, ext2/3/4, HFS+, APFS,\n"
+"and their file systems (SCO HTFS and EAFS, NTFS, exFAT, FAT, ext2/3/4, HFS+, APFS,\n"
+
+"Les documents PDF sont affichés avec Apache PDFBox (licence Apache 2.0)."
+"PDF documents are displayed with Apache PDFBox (Apache 2.0 license)."
+
+"Partition inconnue ou illisible"
+"Unknown or unreadable partition"
+
+"Chemin introuvable : "
+"Path not found: "
+
+"La cible de ce lien est introuvable : "
+"The target of this link cannot be found: "
+
+"Montage, étiquette"
+"Mount point, label"
+
+"Division SCO"
+"SCO division"
+
+"Taille de la partition"
+"Partition size"
+
+"Montée sous Unix en"
+"Mounted under Unix at"
+
+"déverrouillé"
+"unlocked"
+
+"<br>Modifié le "
+"<br>Modified "
+
+", propriétaire "
+", owner "
+
+"<br>Lien vers "
+"<br>Link to "
+
+"<br>Périphérique "
+"<br>Device "
+
+"Extraire ici"
+"Extract here"
+
+"Dossier où extraire toutes les partitions"
+"Folder to extract all partitions to"
+
+"Extraction de toutes les partitions"
+"Extracting all partitions"
+
+"Dossier où extraire la partition "
+"Destination folder for partition "
+
+"Dossier où extraire « "
+"Destination folder for “"
+
+"Dossier où extraire les "
+"Destination folder for the "
+
+"Extraction de la partition "
+"Extracting partition "
+
+"Extraction terminée."
+"Extraction complete."
+
+"Extraction arrêtée sur une erreur : "
+"Extraction stopped on an error: "
+
+"\n\nDossier : "
+"\n\nFolder: "
+
+" liens symboliques, "
+" symbolic links, "
+
+" fichiers spéciaux\n"
+" special files\n"
+
+" copiés, "
+" copied, "
+
+" noms adaptés, "
+" names adapted, "
+
+"\nErreurs :\n"
+"\nErrors:\n"
+
+"Rechercher dans la partition "
+"Search partition "
+
+"Nom ou partie du nom. Les caractères * et ? sont acceptés."
+"Name or part of the name. The * and ? wildcards are accepted."
+
+"Recherche en cours..."
+"Searching..."
+
+" résultats, recherche en cours..."
+" results, searching..."
+
+"aucune image ouverte"
+"no image open"
+
+"choisir d'abord un dossier d'une partition"
+"choose a folder of a partition first"
+
+"Modifications non enregistrées"
+"Unsaved changes"
+
+"Modification activée"
+"Modification enabled"
+
+"Modification impossible : "
+"Cannot modify: "
+
+"Mode édition"
+"Edit mode"
+
+"  modifiable : "
+"  editable: "
+
+"  lecture seule : "
+"  read-only: "
+
+"les partitions"
+"partitions of type"
+
+"« Enregistrer les modifications » les écrira dans "
+"“Save changes” will write them to "
+
+"Ce format ne peut pas être modifié sur place : utiliser « Enregistrer sous une nouvelle image »."
+"This format cannot be modified in place: use “Save as a new image”."
+
+"Mode édition : les modifications restent à part jusqu'à l'enregistrement."
+"Edit mode: changes are kept aside until they are saved."
+
+"Les modifications sont gardées à part, l'image n'est pas touchée tant que\n"
+"Changes are kept aside; the image is not touched until\n"
+
+"vous n'enregistrez pas. "
+"you save. "
+
+"\nPensez à garder une copie de l'image d'origine.\n\n"
+"\nRemember to keep a copy of the original image.\n\n"
+
+"Opération interrompue."
+"Operation interrupted."
+
+"activer d'abord le mode édition"
+"enable edit mode first"
+
+"Remplacer tout"
+"Replace all"
+
+"Ignorer tout"
+"Skip all"
+
+" » existe déjà dans la partition.\n"
+"” already exists in the partition.\n"
+
+"C'est un dossier : le remplacer supprime tout son contenu."
+"It is a folder: replacing it deletes all its contents."
+
+"Le remplacer par le fichier ajouté ?"
+"Replace it with the added file?"
+
+"Élément existant"
+"Existing item"
+
+"Fichiers et dossiers à ajouter dans "
+"Files and folders to add to "
+
+"Pas assez de place : "
+"Not enough space: "
+
+" à ajouter, "
+" to add, "
+
+" libres dans la partition."
+" free in the partition."
+
+"Ajout dans "
+"Adding to "
+
+" fichiers et "
+" files and "
+
+" dossiers ajoutés ("
+" folders added ("
+
+" ignorés"
+" skipped"
+
+". Modifications non enregistrées."
+". Unsaved changes."
+
+"Nom du nouveau dossier :"
+"Name of the new folder:"
+
+"Dossier « "
+"Folder “"
+
+" » créé. Modifications non enregistrées."
+"” created. Unsaved changes."
+
+"Nouveau nom de « "
+"New name of “"
+
+" » renommé en « "
+"” renamed to “"
+
+" ». Modifications non enregistrées."
+"”. Unsaved changes."
+
+" avec tout le contenu des dossiers"
+" with all the contents of the folders"
+
+" éléments supprimés. Modifications non enregistrées."
+" items deleted. Unsaved changes."
+
+"Ce fichier ne peut pas être modifié sur place :\n"
+"This file cannot be modified in place:\n"
+
+".\n\nEnregistrer le disque modifié dans une nouvelle image ?"
+".\n\nSave the modified disk to a new image?"
+
+"Écrire les modifications dans "
+"Write the changes to "
+
+"Le fichier image sera modifié. Si ce n'est pas déjà fait, gardez une copie\nde l'image d'origine avant de continuer."
+"The image file will be modified. If you have not done so yet, keep a copy\nof the original image before continuing."
+
+"Enregistrement dans "
+"Saving to "
+
+"Modifications enregistrées dans "
+"Changes saved to "
+
+"Nouvelle image (.vmdk pour VMware, VirtualBox et QEMU, .img pour une image brute)"
+"New image (.vmdk for VMware, VirtualBox and QEMU, .img for a raw image)"
+
+"Enregistrer sous"
+"Save as"
+
+"Enregistrement de "
+"Saving "
+
+"Nouvelle image enregistrée : "
+"New image saved: "
+
+"Oublier toutes les modifications non enregistrées ?"
+"Discard all unsaved changes?"
+
+"Ne pas enregistrer"
+"Don't save"
+
+"Les modifications de "
+"The changes to "
+
+" n'ont pas été enregistrées.\n"
+" have not been saved.\n"
+
+"Les abandonner ? (Annuler, puis « Enregistrer les modifications » pour les garder.)"
+"Discard them? (Cancel, then “Save changes” to keep them.)"
+
+"Ouvrir une image\n"
+"Opening an image\n"
+
+"  Menu Fichier, Ouvrir une image, ou déposer le fichier dans la fenêtre.\n"
+"  File menu, Open an image, or drop the file onto the window.\n"
+
+"  Disques virtuels : VMDK et OVA (VMware), VDI (VirtualBox), VHD et VHDX (Hyper-V),\n"
+"  Virtual disks: VMDK and OVA (VMware), VDI (VirtualBox), VHD and VHDX (Hyper-V),\n"
+
+"  QCOW2 (QEMU), HDS (Parallels), instantanés compris, et image brute d'un disque,\n"
+"  QCOW2 (QEMU), HDS (Parallels), snapshots included, and raw image of a disk,\n"
+
+"  d'une partition ou d'un système de fichiers.\n"
+"  a partition or a file system.\n"
+
+"  Images de CD et DVD : ISO, Nero (.nrg), BIN/CUE, image brute de CD.\n"
+"  CD and DVD images: ISO, Nero (.nrg), BIN/CUE, raw CD image.\n"
+
+"  Tables de partitions MBR et GPT. Systèmes de fichiers : HTFS et EAFS (SCO),\n"
+"  MBR and GPT partition tables. File systems: HTFS and EAFS (SCO),\n"
+
+"  Rock Ridge) et UDF. Une piste audio de CD apparaît comme un fichier WAV.\n\n"
+"  Rock Ridge) and UDF. A CD audio track appears as a WAV file.\n\n"
+
+"  À gauche, les partitions du disque puis leurs dossiers. À droite, le contenu du dossier.\n"
+"  On the left, the partitions of the disk and their folders. On the right, the folder contents.\n"
+
+"  Un double clic entre dans un dossier ou va à la cible d'un lien symbolique.\n"
+"  A double click enters a folder or goes to the target of a symbolic link.\n"
+
+"  Un clic sur un fichier en affiche le début, en texte ou en hexadécimal.\n"
+"  A click on a file shows its beginning, as text or in hexadecimal.\n"
+
+"  Le champ Emplacement accepte un chemin, par exemple root:/etc/default.\n\n"
+"  The Location field accepts a path, for example root:/etc/default.\n\n"
+
+"  Extraire la sélection copie les éléments choisis dans la liste. Sans sélection,\n"
+"  Extract selection copies the items chosen in the list. With no selection,\n"
+
+"  c'est le dossier affiché qui est copié, ou la partition entière si l'on est à sa racine.\n"
+"  the displayed folder is copied, or the whole partition when at its root.\n"
+
+"  Tout extraire crée un dossier par partition (0_boot, 2_root, p1_NTFS...) et y recopie\n"
+"  Extract all creates one folder per partition (0_boot, 2_root, p1_NTFS...) and copies\n"
+
+"  toute l'arborescence. Une liste CSV du contenu est écrite à côté de chaque dossier.\n\n"
+"  the whole tree into it. A CSV list of the contents is written next to each folder.\n\n"
+
+"Ce qui est adapté pendant l'extraction\n"
+"What is adapted during extraction\n"
+
+"  Les caractères interdits sous Windows sont remplacés par un tiret bas.\n"
+"  Characters not allowed under Windows are replaced by an underscore.\n"
+
+"  Deux noms qui ne diffèrent que par les majuscules : le second reçoit un suffixe ~2.\n"
+"  Two names that differ only in case: the second one gets a ~2 suffix.\n"
+
+"  Les liens symboliques vers un fichier sont remplacés par une copie de ce fichier\n"
+"  Symbolic links to a file are replaced by a copy of that file\n"
+
+"  (réglable dans le menu Options). Les liens vers un dossier et les fichiers spéciaux\n"
+"  (can be changed in the Options menu). Links to a folder and special files\n"
+
+"  (périphériques, tubes) ne sont pas copiés. Tout cela est noté dans la liste CSV.\n\n"
+"  (devices, pipes) are not copied. All of this is noted in the CSV list.\n\n"
+
+"Modifier (mode édition)\n"
+"Editing (edit mode)\n"
+
+"  Activer « Mode édition » dans la barre d'outils ou le menu Édition. On peut alors, dans\n"
+"  Turn on “Edit mode” in the toolbar or the Edit menu. In FAT12, FAT16, FAT32, ext2,\n"
+
+"  les partitions FAT12, FAT16, FAT32, ext2, ext3 et ext4 : ajouter des fichiers et des\n"
+"  ext3 and ext4 partitions you can then: add files and folders from the\n"
+
+"  dossiers de l'ordinateur (bouton Ajouter, ou glisser-déposer dans la liste), créer un\n"
+"  computer (Add button, or drag and drop onto the list), create a\n"
+
+"  dossier, renommer et supprimer. Les autres partitions (SCO, NTFS, exFAT) et les CD/DVD\n"
+"  folder, rename and delete. Other partitions (SCO, NTFS, exFAT) and CDs/DVDs\n"
+
+"  restent en lecture seule.\n"
+"  remain read-only.\n"
+
+"  Les modifications sont gardées à part : l'image n'est pas touchée tant qu'on ne choisit\n"
+"  Changes are kept aside: the image is not touched until you choose\n"
+
+"  pas « Enregistrer les modifications ». « Annuler les modifications » revient à l'image\n"
+"  “Save changes”. “Discard changes” goes back to the original\n"
+
+"  d'origine. Gardez une copie de l'image avant d'enregistrer.\n"
+"  image. Keep a copy of the image before saving.\n"
+
+"  Images brutes, VMDK (simple, découpé ou plat), VDI et VHD : enregistrement dans le\n"
+"  Raw images, VMDK (single, split or flat), VDI and VHD: saved to the\n"
+
+"  fichier lui-même. Autres formats (QCOW2, VHDX, VMDK compressé, OVA, Parallels) :\n"
+"  file itself. Other formats (QCOW2, VHDX, compressed VMDK, OVA, Parallels):\n"
+
+"  « Enregistrer sous une nouvelle image » crée un nouveau fichier .vmdk ou .img.\n\n"
+"  “Save as a new image” creates a new .vmdk or .img file.\n\n"
+
+"Volumes chiffrés (BitLocker, APFS)\n"
+"Encrypted volumes (BitLocker, APFS)\n"
+
+"  Un volume chiffré porte un cadenas. Un clic dessus, ou Fichier, Déverrouiller un volume\n"
+"  An encrypted volume shows a padlock. Clicking it, or File, Unlock an encrypted\n"
+
+"  chiffré, ouvre la demande. BitLocker : mot de passe du volume, clé de récupération de\n"
+"  volume, opens the prompt. BitLocker: volume password, 48-digit recovery key\n"
+
+"  48 chiffres ou fichier de clé .BEK ; le mot de passe de la session Windows ne convient\n"
+"  or .BEK key file; the Windows account password will not\n"
+
+"  pas. APFS : mot de passe d'un utilisateur ou clé de secours. Rien n'est gardé et le\n"
+"  work. APFS: a user's password or the recovery key. Nothing is kept and the\n"
+
+"  disque reste chiffré. Le disque interne d'un Mac à puce T2 ou Apple Silicon ne se\n"
+"  disk stays encrypted. The internal disk of a Mac with a T2 chip or Apple Silicon can\n"
+
+"  déverrouille que sur ce Mac.\n"
+"  only be unlocked on that Mac.\n"
+
+"  Créer image : une partition BitLocker déverrouillée est copiée déchiffrée ; une\n"
+"  Create image: an unlocked BitLocker partition is copied decrypted; a\n"
+
+"  partition verrouillée et le disque entier restent chiffrés dans l'image.\n\n"
+"  locked partition and the whole disk stay encrypted in the image.\n\n"
+
+"Récupérer des fichiers effacés (bouton Récupérer)\n"
+"Recovering deleted files (Recover button)\n"
+
+"  La recherche parcourt les zones libres du disque et reconnaît les fichiers à leur\n"
+"  The search scans the free areas of the disk and recognizes files by their\n"
+
+"  contenu : images, documents, archives, programmes, images de disque, audio, vidéo.\n"
+"  contents: images, documents, archives, programs, disk images, audio, video.\n"
+
+"  Les fichiers retrouvés sont rangés par type dans « Fichiers retrouvés ».\n\n"
+"  Recovered files are sorted by type under “Recovered files”.\n\n"
+
+"Partitions perdues (bouton Récupérer)\n"
+"Lost partitions (Recover button)\n"
+
+"  Pour une partition supprimée ou une table de partitions effacée ou endommagée.\n"
+"  For a deleted partition or an erased or damaged partition table.\n"
+
+"  La recherche rapide examine les endroits où une partition commence d'ordinaire, la\n"
+"  The quick search examines the places where a partition usually starts, the\n"
+
+"  recherche approfondie tous les secteurs. Les copies de secours servent quand le début\n"
+"  deep search every sector. Backup copies are used when the start\n"
+
+"  d'une partition est détruit. Les partitions retrouvées s'ajoutent à la liste de gauche.\n"
+"  of a partition is destroyed. Partitions found are added to the list on the left.\n"
+
+"  Une table GPT abîmée est remplacée d'office par sa copie de la fin du disque.\n\n"
+"  A damaged GPT table is automatically replaced by its copy at the end of the disk.\n\n"
+
+"Créer une image, convertir (bouton Créer image)\n"
+"Creating an image, converting (Create image button)\n"
+
+"  Copie le disque ou l'image ouverte, en entier ou une seule partition, dans un fichier\n"
+"  Copies the disk or the open image, in full or a single partition, to a VMDK,\n"
+
+"  VMDK, VHD, VDI (les zones vides ne sont pas stockées) ou IMG (image brute).\n"
+"  VHD or VDI file (empty areas are not stored) or an IMG file (raw image).\n"
+
+"  L'image est relue pour vérification. Un secteur illisible est remplacé par des zéros\n"
+"  The image is read back for verification. An unreadable sector is replaced by zeros\n"
+
+"  et signalé. Pour réécrire sur un disque une image VMDK, VHD ou VDI, la convertir\n"
+"  and reported. To write a VMDK, VHD or VDI image back to a disk, convert it\n"
+
+"  d'abord en IMG.\n\n"
+"  to IMG first.\n\n"
+
+"Sans le mode édition, l'image n'est jamais modifiée. Un disque de l'ordinateur ne l'est jamais."
+"Without edit mode, the image is never modified. A disk of the computer never is."
+
+"arbre B HFS endommagé"
+"damaged HFS B-tree"
+
+"Espace libre"
+"Free space"
+
+"Fichiers, dossiers"
+"Files, folders"
+
+"Photo RAW"
+"RAW photo"
+
+"Image Photoshop"
+"Photoshop image"
+
+"Plan AutoCAD"
+"AutoCAD drawing"
+
+"Maquette Revit"
+"Revit model"
+
+"Modèle 3D"
+"3D model"
+
+"Image vectorielle"
+"Vector image"
+
+"Document Pages"
+"Pages document"
+
+"Feuille Numbers"
+"Numbers spreadsheet"
+
+"Classe Java"
+"Java class"
+
+"Source Java"
+"Java source"
+
+"Bibliothèque Windows"
+"Windows library"
+
+"Programme Windows"
+"Windows program"
+
+"Courrier Outlook"
+"Outlook mail"
+
+"Dessin Visio"
+"Visio drawing"
+
+"Base SQLite"
+"SQLite database"
+
+"Document PDF"
+"PDF document"
+
+"Vidéo"
+"Video"
+
+"Code source"
+"Source code"
+
+"Image disque"
+"Disk image"
+
+"Feuille de calcul"
+"Spreadsheet"
+
+"VMDK (VMware, VirtualBox, QEMU) : les zones vides ne sont pas stockées"
+"VMDK (VMware, VirtualBox, QEMU): empty areas are not stored"
+
+"VHD dynamique (Windows, Hyper-V, VirtualBox) : les zones vides ne sont pas stockées"
+"Dynamic VHD (Windows, Hyper-V, VirtualBox): empty areas are not stored"
+
+"VDI dynamique (VirtualBox) : les zones vides ne sont pas stockées"
+"Dynamic VDI (VirtualBox): empty areas are not stored"
+
+"Image brute IMG : copie exacte, à réécrire telle quelle sur un disque"
+"Raw IMG image: exact copy, can be written back to a disk as is"
+
+" copiés dans un fichier de "
+" copied to a file of "
+
+", espace libre non copié : "
+", free space not copied: "
+
+" zones illisibles"
+" unreadable areas"
+
+" zone illisible"
+" unreadable area"
+
+") remplacées par des zéros"
+") replaced by zeros"
+
+", image relue et vérifiée"
+", image read back and verified"
+
+", image non vérifiée"
+", image not verified"
+
+"un disque VMDK de ce type est limité à 2040 Go : choisir VDI ou IMG"
+"a VMDK disk of this type is limited to 2040 GB: choose VDI or IMG"
+
+"un disque VHD est limité à 2040 Go : choisir VDI ou IMG"
+"a VHD disk is limited to 2040 GB: choose VDI or IMG"
+
+" : son espace libre est copié par prudence"
+": its free space is copied to be safe"
+
+" : espace libre inconnu, tout est copié"
+": free space unknown, everything is copied"
+
+"cette partition ne peut pas être copiée seule"
+"this partition cannot be copied on its own"
+
+"zone à copier hors du disque"
+"area to copy is outside the disk"
+
+"Copie vers "
+"Copying to "
+
+" (il ne reste que "
+" (only "
+
+" sur le disque de destination)"
+" left on the destination disk)"
+
+"vérification : l'image relue fait "
+"verification: the image read back is "
+
+" octets au lieu de "
+" bytes instead of "
+
+"Vérification de "
+"Verifying "
+
+"vérification : l'image relue ne redonne pas le contenu copié"
+"verification: the image read back does not match the copied contents"
+
+"Lecture impossible à partir de l'octet "
+"Cannot read from byte "
+
+" : la source ne répond plus (disque débranché ou trop endommagé). "
+": the source no longer responds (disk unplugged or too damaged). "
+
+"trop de données pour un disque VMDK de ce type (2 To au plus) : choisir VDI ou IMG"
+"too much data for a VMDK disk of this type (2 TB at most): choose VDI or IMG"
+
+"Créé le"
+"Created"
+
+"Début de la session"
+"Session start"
+
+"ce volume ne se déverrouille pas avec un fichier de clé"
+"this volume cannot be unlocked with a key file"
+
+"volume chiffré ("
+"encrypted volume ("
+
+") : mot de passe ou clé nécessaire"
+"): password or key required"
+
+"volume chiffré"
+"encrypted volume"
+
+"image DMG chiffrée (mot de passe) : non prise en charge"
+"encrypted DMG image (password): not supported"
+
+"DMG : liste des blocs absente"
+"DMG: block list missing"
+
+"DMG : aucun bloc de données"
+"DMG: no data block"
+
+" (image disque Apple DMG"
+" (Apple DMG disk image"
+
+", compressée en "
+", compressed with "
+
+"DMG : compression "
+"DMG: compression "
+
+"sparseimage : en-tête invalide"
+"sparseimage: invalid header"
+
+" (image disque Apple .sparseimage, "
+" (Apple .sparseimage disk image, "
+
+"sparsebundle : Info.plist incomplet"
+"sparsebundle: incomplete Info.plist"
+
+" (image disque Apple .sparsebundle, "
+" (Apple .sparsebundle disk image, "
+
+"format inconnu : donner un fichier .vmdk, .vhd, .vdi ou .img, ou l'option --format"
+"unknown format: give a .vmdk, .vhd, .vdi or .img file, or the --format option"
+
+"la destination est la source"
+"the destination is the source"
+
+"Partition inconnue : "
+"Unknown partition: "
+
+"le volume "
+"volume "
+
+" est resté verrouillé : son image serait encore chiffrée. Corriger le mot "
+" is still locked: its image would still be encrypted. Correct the password "
+
+"de passe ou la clé, ou retirer l'option pour copier le volume chiffré tel quel"
+"or the key, or remove the option to copy the encrypted volume as is"
+
+"Source : "
+"Source: "
+
+", disque entier"
+", whole disk"
+
+"MD5 du contenu : "
+"MD5 of the contents: "
+
+", durée : "
+", duration: "
+
+" déverrouillé."
+" unlocked."
+
+"Volume %s. %s%s%nSaisie : "
+"Volume %s. %s%s%nInput: "
+
+"Partitions connues :"
+"Known partitions:"
+
+"  %-10s secteur %-11d %10s  %s %s%n"
+"  %-10s sector %-11d %10s  %s %s%n"
+
+"approfondie (tous les secteurs)"
+"deep (every sector)"
+
+"rapide (débuts de partition habituels)"
+"quick (usual partition starts)"
+
+"Aucune partition perdue trouvée."
+"No lost partition found."
+
+"Partitions perdues retrouvées :"
+"Lost partitions found:"
+
+" zones illisibles ignorées"
+" unreadable areas skipped"
+
+"Durée : "
+"Duration: "
+
+" s. Pour les utiliser : ajouter --partitions-perdues"
+" s. To use them: add --lost-partitions"
+
+" aux commandes ls, extraire, liste..."
+" to the ls, extract, list... commands"
+
+"espace libre inconnu pour cette partition (utiliser --tout)"
+"free space unknown for this partition (use --all)"
+
+" fichiers retrouvés en "
+" files found in "
+
+"Explore, extrait et modifie les images de disque : disques virtuels (VMDK, OVA, VDI, VHD, VHDX,"
+"Browses, extracts and edits disk images: virtual disks (VMDK, OVA, VDI, VHD, VHDX,"
+
+"QCOW2, Parallels), images Apple (DMG, sparseimage, sparsebundle), EnCase (E01), images brutes,"
+"QCOW2, Parallels), Apple images (DMG, sparseimage, sparsebundle), EnCase (E01), raw images,"
+
+"CD et DVD (ISO, NRG, BIN/CUE), et les disques de l'ordinateur (droits d'administrateur)."
+"CDs and DVDs (ISO, NRG, BIN/CUE), and the disks of the computer (administrator rights)."
+
+"  java -jar DiskImageExplorer.jar                              interface graphique"
+"  java -jar DiskImageExplorer.jar                            graphical interface"
+
+"  java -jar DiskImageExplorer.jar image [partition:/chemin]    interface graphique, image ouverte"
+"  java -jar DiskImageExplorer.jar image [partition:/path]    graphical interface, image opened"
+
+"  java -jar DiskImageExplorer.jar info image                   partitions trouvées"
+"  java -jar DiskImageExplorer.jar info image                 partitions found"
+
+"  java -jar DiskImageExplorer.jar ls image partition [chemin]  contenu d'un dossier"
+"  java -jar DiskImageExplorer.jar ls image partition [path]  contents of a folder"
+
+"  java -jar DiskImageExplorer.jar cat image partition chemin   contenu d'un fichier"
+"  java -jar DiskImageExplorer.jar cat image partition path   contents of a file"
+
+"  java -jar DiskImageExplorer.jar liste image partition [fichier.csv]"
+"  java -jar DiskImageExplorer.jar list image partition [file.csv]"
+
+"                                                             liste complète d'une partition"
+"                                                             full listing of a partition"
+
+"  java -jar DiskImageExplorer.jar extraire image dossier [partition [chemin]] [--sans-liens]"
+"  java -jar DiskImageExplorer.jar extract image folder [partition [path]] [--no-links]"
+
+"                                                             extraction (tout par défaut)"
+"                                                             extraction (everything by default)"
+
+"  java -jar DiskImageExplorer.jar verifier image [partition]   relit tous les fichiers sans rien écrire"
+"  java -jar DiskImageExplorer.jar verify image [partition]   reads every file back without writing anything"
+
+"  java -jar DiskImageExplorer.jar recuperer image dossier [partition] [--tout]"
+"  java -jar DiskImageExplorer.jar recover image folder [partition] [--all]"
+
+"                                                             fichiers effacés retrouvés dans les zones libres"
+"                                                             deleted files found in the free areas"
+
+"  java -jar DiskImageExplorer.jar partitions image [--approfondi]"
+"  java -jar DiskImageExplorer.jar partitions image [--deep]"
+
+"                                                             partitions perdues (supprimées, table effacée ou"
+"                                                             lost partitions (deleted, table erased or"
+
+"                                                             endommagée) ; --partitions-perdues les ajoute aux"
+"                                                             damaged); --lost-partitions adds them to the"
+
+"                                                             autres commandes (ls, extraire, image...)"
+"                                                             other commands (ls, extract, image...)"
+
+"  java -jar DiskImageExplorer.jar image source destination [--partition nom] [--format vmdk|vhd|vdi|img]"
+"  java -jar DiskImageExplorer.jar image source destination [--partition name] [--format vmdk|vhd|vdi|img]"
+
+"                           [--sans-espace-libre] [--sans-verification]"
+"                           [--no-free-space] [--no-verify]"
+
+"                                                             image d'un disque ou d'une partition, ou conversion"
+"                                                             image of a disk or a partition, or conversion"
+
+"                                                             d'une image (format d'après l'extension)"
+"                                                             of an image (format from the extension)"
+
+"  --demander-mot-de-passe, --mot-de-passe MOTDEPASSE ou --cle-bek FICHIER, ajouté à une commande :"
+"  --ask-password, --password PASSWORD or --bek-key FILE, added to a command:"
+
+"                                                             déverrouille les volumes BitLocker et APFS chiffrés"
+"                                                             unlocks BitLocker and encrypted APFS volumes"
+
+"                                                             (mot de passe ou clé de récupération de 48 chiffres)"
+"                                                             (password or 48-digit recovery key)"
+
+"  java -jar DiskImageExplorer.jar disques                      disques de l'ordinateur (à ouvrir comme une image :"
+"  java -jar DiskImageExplorer.jar disks                      disks of the computer (opened like an image:"
+
+"Modification (partitions FAT12, FAT16, FAT32, ext2, ext3, ext4) :"
+"Editing (FAT12, FAT16, FAT32, ext2, ext3, ext4 partitions):"
+
+"  java -jar DiskImageExplorer.jar ajouter image partition dossier fichier... [--remplacer]"
+"  java -jar DiskImageExplorer.jar add image partition folder file... [--replace]"
+
+"  java -jar DiskImageExplorer.jar nouveau-dossier image partition chemin"
+"  java -jar DiskImageExplorer.jar mkdir image partition path"
+
+"  java -jar DiskImageExplorer.jar supprimer image partition chemin"
+"  java -jar DiskImageExplorer.jar delete image partition path"
+
+"  java -jar DiskImageExplorer.jar renommer image partition chemin nouveau_nom"
+"  java -jar DiskImageExplorer.jar rename image partition path new_name"
+
+"  java -jar DiskImageExplorer.jar enregistrer-sous image nouvelle_image.img|.vmdk"
+"  java -jar DiskImageExplorer.jar save-as image new_image.img|.vmdk"
+
+"Les modifications sont écrites dans l'image, ou dans une nouvelle image avec --sortie fichier.img|.vmdk."
+"Changes are written to the image, or to a new image with --output file.img|.vmdk."
+
+"La partition se désigne par son nom (boot, root, u, p1, p2..., piste1, piste2...), son numéro de division SCO"
+"A partition is designated by its name (boot, root, u, p1, p2..., track1, track2...), its SCO division number"
+
+"ou son étiquette."
+"or its label."
+
+"Ce n'est pas un fichier : "
+"Not a file: "
+
+" fichiers spéciaux, "
+" special files, "
+
+"Total : "
+"Total: "
+
+"taille lue "
+"size read "
+
+" au lieu de "
+" instead of "
+
+"Ce n'est pas un dossier : "
+"Not a folder: "
+
+"Remplacé : "
+"Replaced: "
+
+"Déjà présent, ignoré : "
+"Already present, skipped: "
+
+"Introuvable : "
+"Not found: "
+
+" dossiers ajoutés, "
+" folders added, "
+
+"Chemin invalide : "
+"Invalid path: "
+
+"Image enregistrée : "
+"Image saved: "
+
+" ; utilisez --sortie pour créer une nouvelle image"
+"; use --output to create a new image"
+
+"secteur d'amorce NTFS invalide"
+"invalid NTFS boot sector"
+
+"MFT illisible"
+"unreadable MFT"
+
+"la racine NTFS n'est pas un dossier"
+"the NTFS root is not a folder"
+
+"Fichiers dans la MFT"
+"Files in the MFT"
+
+"enregistrement MFT invalide ("
+"invalid MFT record ("
+
+"enregistrement MFT "
+"MFT record "
+
+" endommagé"
+" damaged"
+
+"attribut invalide dans l'enregistrement "
+"invalid attribute in record "
+
+"fichier chiffré par Windows (EFS), contenu illisible"
+"file encrypted by Windows (EFS), contents unreadable"
+
+"données compressées NTFS endommagées"
+"damaged NTFS compressed data"
+
+"image Nero (NRG version 2)"
+"Nero image (NRG version 2)"
+
+"image Nero (NRG version 1)"
+"Nero image (NRG version 1)"
+
+"image Nero endommagée (bloc "
+"damaged Nero image (block "
+
+"image Nero endommagée (piste "
+"damaged Nero image (track "
+
+"image Nero sans piste lisible"
+"Nero image with no readable track"
+
+"image BIN/CUE"
+"BIN/CUE image"
+
+"fichier introuvable, cité par le CUE : "
+"file not found, referenced by the CUE: "
+
+"CUE : piste avant tout fichier"
+"CUE: track before any file"
+
+"CUE sans piste"
+"CUE without a track"
+
+"CUE : piste "
+"CUE: track "
+
+" sans INDEX 01"
+" without INDEX 01"
+
+"image brute de CD (secteurs de "
+"raw CD image (sectors of "
+
+"image ISO"
+"ISO image"
+
+"(non reconnu)"
+"(unrecognized)"
+
+"taille non indiquée par ce format : supposée aller jusqu'à la partition suivante"
+"size not given by this format: assumed to extend to the next partition"
+
+"NTFS (amorce de secours)"
+"NTFS (backup boot sector)"
+
+"secteur d'amorce détruit : copie de secours utilisée"
+"boot sector destroyed: backup copy used"
+
+"exFAT (amorce de secours)"
+"exFAT (backup boot sector)"
+
+"secteurs d'amorce détruits : copie de secours utilisée"
+"boot sectors destroyed: backup copy used"
+
+"FAT32 (amorce de secours)"
+"FAT32 (backup boot sector)"
+
+"ext (superbloc de secours)"
+"ext (backup superblock)"
+
+"superbloc détruit : copie de secours du groupe "
+"superblock destroyed: backup copy of group "
+
+" utilisée"
+" used"
+
+"HFS+ (en-tête de secours)"
+"HFS+ (backup header)"
+
+"en-tête de volume détruit : copie de secours utilisée"
+"volume header destroyed: backup copy used"
+
+"Btrfs (superbloc de secours)"
+"Btrfs (backup superblock)"
+
+"superbloc détruit : copie de secours utilisée"
+"superblock destroyed: backup copy used"
+
+"recouverte en partie par la partition suivante"
+"partly overlapped by the next partition"
+
+", externe"
+", external"
+
+", interne"
+", internal"
+
+", conteneur APFS"
+", APFS container"
+
+", virtuel"
+", virtual"
+
+", disque de Windows"
+", Windows disk"
+
+", fichier monté (loop)"
+", mounted file (loop)"
+
+"Disque introuvable : "
+"Disk not found: "
+
+"La lecture de "
+"Reading "
+
+" demande les droits d'administrateur."
+" requires administrator rights."
+
+"Taille du disque inconnue : "
+"Unknown disk size: "
+
+", disque de l'ordinateur, "
+", disk of the computer, "
+
+"les disques de l'ordinateur ne sont pas modifiés ; « Enregistrer sous une nouvelle image » reste possible"
+"the disks of the computer are not modified; “Save as a new image” remains possible"
+
+"\" with prompt \"DiskImage Explorer a besoin du mot de passe d'un administrateur pour lire les disques de l'ordinateur.\""
+"\" with prompt \"DiskImage Explorer needs an administrator password to read the disks of the computer.\""
+
+"pkexec est absent : lancez le programme avec sudo"
+"pkexec is missing: run the program with sudo"
+
+"le lecteur de disques n'a pas démarré (code "
+"the disk reader did not start (code "
+
+"ouverture du lecteur de disques"
+"opening the disk reader"
+
+"le lecteur de disques s'est arrêté"
+"the disk reader has stopped"
+
+"emplacement du programme inconnu"
+"program location unknown"
+
+"\" with prompt \"DiskImage Explorer a besoin des droits d'administrateur pour lire les disques de l'ordinateur.\""
+"\" with prompt \"DiskImage Explorer needs administrator rights to read the disks of the computer.\""
+
+"relance impossible"
+"restart failed"
+
+" ne répond pas"
+" does not respond"
+
+"réponse de diskutil illisible"
+"unreadable diskutil response"
+
+"inutilisée"
+"unused"
+
+"amorçage"
+"boot"
+
+"journal XFS"
+"XFS log"
+
+"FFS (variante "
+"FFS (variant "
+
+"volume « "
+"volume “"
+
+" » non pris en charge"
+"” not supported"
+
+"segment illisible"
+"unreadable segment"
+
+"volume réparti sur plusieurs disques physiques"
+"volume spread over several physical disks"
+
+"volume LVM"
+"LVM volume"
+
+"volume logique "
+"logical volume "
+
+"écriture hors du volume logique"
+"write outside the logical volume"
+
+"RAID 1 Linux"
+"Linux RAID 1"
+
+"RAID Linux niveau "
+"Linux RAID level "
+
+" (membre seul, non lisible)"
+" (single member, not readable)"
+
+"RAID 1 Linux (0.90)"
+"Linux RAID 1 (0.90)"
+
+"adresse de bloc hors limites ("
+"block address out of range ("
+
+"Inodes libres"
+"Free inodes"
+
+"non démonté proprement (lecture possible)"
+"not cleanly unmounted (can be read)"
+
+"taille invalide dans l'inode "
+"invalid size in inode "
+
+"bloc d'index hors limites ("
+"index block out of range ("
+
+"ce n'est pas un dossier (inode "
+"not a folder (inode "
+
+"la racine n'est pas un dossier"
+"the root is not a folder"
+
+"image brute"
+"raw image"
+
+"compression SquashFS "
+"SquashFS compression "
+
+"métadonnées SquashFS illisibles"
+"unreadable SquashFS metadata"
+
+"ancre UDF introuvable"
+"UDF anchor not found"
+
+"descripteurs de volume UDF incomplets"
+"incomplete UDF volume descriptors"
+
+"taille de bloc UDF non prise en charge ("
+"unsupported UDF block size ("
+
+"partition UDF sous les métadonnées introuvable"
+"UDF partition under the metadata not found"
+
+"descripteur d'ensemble de fichiers UDF introuvable"
+"UDF file set descriptor not found"
+
+"racine UDF invalide"
+"invalid UDF root"
+
+"partition physique sous la table VAT introuvable"
+"physical partition under the VAT not found"
+
+"table VAT de la partition virtuelle UDF introuvable"
+"VAT of the UDF virtual partition not found"
+
+"référence de partition UDF invalide ("
+"invalid UDF partition reference ("
+
+"partition UDF introuvable"
+"UDF partition not found"
+
+"table VAT non chargée"
+"VAT not loaded"
+
+"bloc virtuel UDF hors de la table VAT ("
+"UDF virtual block outside the VAT ("
+
+"bloc de métadonnées UDF hors limites"
+"UDF metadata block out of range"
+
+"File Entry UDF attendue (étiquette "
+"UDF File Entry expected (tag "
+
+"File Entry UDF endommagée"
+"damaged UDF File Entry"
+
+"liste de blocs UDF trop longue"
+"UDF block list too long"
+
+"suite de liste de blocs UDF introuvable"
+"continuation of the UDF block list not found"
+
+"Métadonnées"
+"Metadata"
+
+"partition de métadonnées (UDF 2.50 et plus)"
+"metadata partition (UDF 2.50 and later)"
+
+"Écriture"
+"Writing"
+
+"gravure par paquets (table VAT)"
+"packet writing (VAT)"
+
+"UFS invalide"
+"invalid UFS"
+
+"Taille de bloc, de fragment"
+"Block size, fragment size"
+
+"Groupes de cylindres"
+"Cylinder groups"
+
+"copie impossible"
+"copy failed"
+
+"Aperçu"
+"Preview"
+
+"Ouvrir avec le lecteur de l'ordinateur"
+"Open with the computer's player"
+
+"Lecture impossible : "
+"Cannot read: "
+
+"Son MPEG-4"
+"MPEG-4 audio"
+
+"Vidéo QuickTime"
+"QuickTime video"
+
+"Vidéo 3GP"
+"3GP video"
+
+"Vidéo MPEG-4"
+"MPEG-4 video"
+
+"Vidéo AVI"
+"AVI video"
+
+"Vidéo WebM"
+"WebM video"
+
+"Vidéo Matroska"
+"Matroska video"
+
+"Vidéo DVD (VOB)"
+"DVD video (VOB)"
+
+"Vidéo MPEG"
+"MPEG video"
+
+"Vidéo MPEG-TS"
+"MPEG-TS video"
+
+"Vidéo Flash"
+"Flash video"
+
+"Son Windows Media"
+"Windows Media audio"
+
+"Vidéo Windows Media"
+"Windows Media video"
+
+"Vidéo Ogg"
+"Ogg video"
+
+"Son Ogg"
+"Ogg audio"
+
+"Son FLAC"
+"FLAC audio"
+
+"Son MP3"
+"MP3 audio"
+
+"Vidéo RealMedia"
+"RealMedia video"
+
+"\n\n[... début du fichier seulement]"
+"\n\n[... beginning of the file only]"
+
+"\n[... affichage limité au premier Mo]"
+"\n[... display limited to the first MB]"
+
+"Données binaires, "
+"Binary data, "
+
+"format d'image non pris en charge"
+"unsupported image format"
+
+"Lecture impossible"
+"Cannot be read"
+
+"annulé"
+"cancelled"
+
+"Extraction impossible : "
+"Extraction failed: "
+
+"Ouvert dans le lecteur de l'ordinateur."
+"Opened in the computer's player."
+
+"Aucun lecteur trouvé : "
+"No player found: "
+
+"chaîne de disques parents trop longue"
+"chain of parent disks too long"
+
+", disque de différences de "
+", differencing disk of "
+
+"disque parent introuvable"
+"parent disk not found"
+
+"en-tête VDI invalide"
+"invalid VDI header"
+
+"disque parent du VDI « "
+"parent disk of the VDI “"
+
+" » introuvable (il doit être dans le même dossier)"
+"” not found (it must be in the same folder)"
+
+"type de VDI non modifiable ("
+"VDI type cannot be modified ("
+
+"taille fixe"
+"fixed size"
+
+"différences"
+"differencing"
+
+" (VDI VirtualBox "
+" (VirtualBox VDI "
+
+", disque de "
+", disk of "
+
+"en-tête VHD dynamique introuvable"
+"dynamic VHD header not found"
+
+"type de VHD inconnu ("
+"unknown VHD type ("
+
+"disque parent du VHD « "
+"parent disk of the VHD “"
+
+" » introuvable : "
+"” not found: "
+
+"table des régions VHDX introuvable"
+"VHDX region table not found"
+
+"métadonnées VHDX introuvables"
+"VHDX metadata not found"
+
+"disque de différences VHDX non pris en charge"
+"VHDX differencing disk not supported"
+
+"métadonnées VHDX incomplètes"
+"incomplete VHDX metadata"
+
+" (VHDX, disque de "
+" (VHDX, disk of "
+
+"image QCOW2 chiffrée, non prise en charge"
+"encrypted QCOW2 image, not supported"
+
+"en-tête QCOW2 invalide"
+"invalid QCOW2 header"
+
+"image QCOW2 à fichier de données externe, non prise en charge"
+"QCOW2 image with an external data file, not supported"
+
+"image QCOW2 compressée par une méthode inconnue ("
+"QCOW2 image compressed with an unknown method ("
+
+"image QCOW2 à sous-clusters, non prise en charge"
+"QCOW2 image with subclusters, not supported"
+
+"cluster QCOW2 compressé endommagé"
+"damaged compressed QCOW2 cluster"
+
+", basé sur "
+", based on "
+
+"en-tête Parallels invalide"
+"invalid Parallels header"
+
+" (Parallels, disque de "
+" (Parallels, disk of "
+
+"Descripteur VMDK : morceau sans nom de fichier."
+"VMDK descriptor: extent without a file name."
+
+"Descripteur VMDK : type de morceau non pris en charge ("
+"VMDK descriptor: unsupported extent type ("
+
+"Descripteur VMDK sans morceau lisible."
+"VMDK descriptor with no readable extent."
+
+" : ce n'est pas un VMDK sparse."
+": not a sparse VMDK."
+
+" : répertoire des grains introuvable (VMDK compressé incomplet)."
+": grain directory not found (incomplete compressed VMDK)."
+
+" : méthode de compression VMDK inconnue."
+": unknown VMDK compression method."
+
+" : en-tête VMDK invalide."
+": invalid VMDK header."
+
+" compressé"
+" compressed"
+
+" : grain compressé invalide."
+": invalid compressed grain."
+
+" : grain compressé endommagé."
+": damaged compressed grain."
+
+"VMDK compressé (streamOptimized ou OVA) : modification sur place impossible"
+"compressed VMDK (streamOptimized or OVA): cannot be modified in place"
+
+"VMDK rangé dans une archive OVA : modification sur place impossible"
+"VMDK stored in an OVA archive: cannot be modified in place"
+
+" : table de grains absente, écriture impossible"
+": grain table missing, cannot write"
+
+"descripteur VMFS invalide"
+"invalid VMFS descriptor"
+
+"descripteur VMFS6 invalide"
+"invalid VMFS6 descriptor"
+
+"racine VMFS illisible"
+"unreadable VMFS root"
+
+"organisation de fichier VMFS inconnue ("
+"unknown VMFS file layout ("
+
+"bloc VMFS de type "
+"VMFS block of type "
+
+"bloc de pointeurs VMFS illisible"
+"unreadable VMFS pointer block"
+
+"adresse de fichier VMFS invalide"
+"invalid VMFS file address"
+
+"fichier système VMFS introuvable"
+"VMFS system file not found"
+
+"ressource VMFS6 invalide"
+"invalid VMFS6 resource"
+
+"ressource VMFS invalide"
+"invalid VMFS resource"
+
+"ressource VMFS absente"
+"VMFS resource missing"
+
+"dossier VMFS6 invalide"
+"invalid VMFS6 folder"
+
+"Taille des blocs"
+"Block size"
+
+", sous-blocs de "
+", sub-blocks of "
+
+"Création"
+"Created"
+
+"Gestionnaire de volumes"
+"Volume manager"
+
+"pas de LVM VMFS"
+"no VMFS LVM"
+
+"LVM VMFS invalide"
+"invalid VMFS LVM"
+
+"LVM VMFS sans volume"
+"VMFS LVM without a volume"
+
+"sans nom"
+"unnamed"
+
+"volume VMFS réparti sur "
+"VMFS volume spread over "
+
+" disques (non pris en charge)"
+" disks (not supported)"
+
+"volume VMFS incomplet (extents manquants)"
+"incomplete VMFS volume (missing extents)"
+
+"déchiffrement : longueur non multiple de "
+"decryption: length not a multiple of "
+
+"XFS invalide"
+"invalid XFS"
+
+"inode XFS "
+"XFS inode "
+
+"arbre XFS trop profond"
+"XFS tree too deep"
+
+"données compressées Zstandard endommagées"
+"damaged Zstandard compressed data"
+
+"Zstandard avec dictionnaire non pris en charge"
+"Zstandard with a dictionary not supported"
+
+"Fichier %s"
+"%s file"
+
+" sur %s disques"
+" on %s disks"
+
+" : "
+": "
+
+") : "
+"): "
+
+" « "
+" “"
+
+" »"
+"”"
+
+"« "
+"“"
+
+" » :"
+"”:"
+
+" ?"
+"?"
+
+" ?\n\n"
+"?\n\n"
+
+"\r%s : %d %%   "
+"\r%s: %d %%   "
+
+" ; "
+"; "
+
+"N°"
+"No."
+
+"Piste"
+"Track"
+
+"Piste "
+"Track "
+
+" pistes"
+" tracks"
+
+" piste"
+" track"
+
+"Chiffrement"
+"Encryption"
+
+"Taille"
+"Size"
+
+"Remarque"
+"Note"
+
+"Dossier"
+"Folder"
+
+"Fichier"
+"File"
+
+"Lien"
+"Link"
+
+"Inconnu"
+"Unknown"
+
+"Nom"
+"Name"
+
+"Droits"
+"Permissions"
+
+"Rechercher..."
+"Search..."
+
+"Suivant"
+"Forward"
+
+"Modification"
+"Edit mode"
+
+"Renommer..."
+"Rename..."
+
+"Supprimer"
+"Delete"
+
+"Liste"
+"List"
+
+"Quitter"
+"Quit"
+
+"Aide"
+"Help"
+
+"Ouvrir"
+"Open"
+
+"Disques"
+"Disks"
+
+"Extraire"
+"Extract"
+
+"Ajouter"
+"Add"
+
+"Renommer"
+"Rename"
+
+"Enregistrer"
+"Save"
+
+"Rechercher"
+"Search"
+
+"EMPLACEMENTS"
+"LOCATIONS"
+
+"Annuler"
+"Cancel"
+
+" parcourus, "
+" scanned, "
+
+" fichier"
+" file"
+
+" fichiers"
+" files"
+
+"RECHERCHE"
+"SEARCH"
+
+"Actualiser"
+"Refresh"
+
+" (illisible)"
+" (unreadable)"
+
+" disponibles"
+" available"
+
+" dossiers), "
+" folders), "
+
+" fichiers, "
+" files, "
+
+" dossiers, "
+" folders, "
+
+"Chercher"
+"Search"
+
+"Remplacer"
+"Replace"
+
+"Ignorer"
+"Skip"
+
+"Supprimer "
+"Delete "
+
+"Suppression"
+"Delete"
+
+"Texte"
+"Text"
+
+"Programme"
+"Program"
+
+"Recherche "
+"Search: "
+
+" liens, "
+" links, "
+
+" erreurs"
+" errors"
+
+"disque "
+"disk "
+
+"Hexa"
+"Hex"
+
+"Lecture"
+"Play"
+
+"Lecture..."
+"Loading..."
+
+"Texte, "
+"Text, "
+
+"Son, "
+"Audio, "
+
+"Identifiant"
+"Identifier"
+
+"identifiant "
+"ID "
+
+" octets"
+" bytes"
+
+" octets)"
+" bytes)"
+
+"utilisateurs"
+"users"
+
+"secteur "
+"sector "
+
+" introuvable"
+" not found"
+
+" secteurs"
+" sectors"
+
+"propre"
+"clean"
+
+" morceaux)"
+" extents)"
+
+" morceaux, "
+" extents, "
+
+" vers "
+" to "
+
+"dynamique"
+"dynamic"
+
+"inconnu"
+"unknown"
+
+" (gros-boutiste)"
+" (big-endian)"
+
+" inattendu"
+" unexpected"
+
+" illisible"
+" unreadable"
+
+"Ko"
+"KB"
+
+"Mo"
+"MB"
+
+"Go"
+"GB"
+
+"To"
+"TB"
+
+" o"
+" B"
+
+" à "
+" at "
+
+" erreurs\n"
+" errors\n"
+
+"perdue"
+"lost"
+
+"piste"
+"track"
+
+"disque"
+"disk"
+
+" sur "
+" of "
+
+"racine"
+"root"
+
+"autre"
+"other"
+
+"vide"
+"empty"
+
+" en "
+" in "
+
+"Langue : menu Options, Langue / Language. Le choix s'applique au prochain lancement.\n\n"
+"Language: Options menu, Langue / Language. The choice applies the next time the program starts.\n\n"
+
+"Ce volume n'a pas de protecteur par fichier de clé : il faut son mot de passe ou sa clé de récupération de 48 chiffres."
+"This volume has no key-file protector: its password or its 48-digit recovery key is needed."
+
+# --- Réparation de disque (ajout) ---
+"Restauration terminée depuis "
+"Restore finished from "
+
+" entrées recopiées depuis la table principale"
+" entries copied from the primary table"
+
+"Réparation terminée. Image de secours : "
+"Repair finished. Backup image: "
+
+"Rien à réparer : la table de partitions et les amorces semblent intactes."
+"Nothing to repair: the partition table and boot sectors look intact."
+
+"recopié depuis la copie de secours de la fin du disque"
+"copied from the backup copy at the end of the disk"
+
+"ce fichier n'est pas une image de secours du programme"
+"this file is not a backup image made by the program"
+
+"Reconstruire la table de partitions MBR"
+"Rebuild the MBR partition table"
+
+"Analyse des réparations possibles..."
+"Looking for possible repairs..."
+
+" [--sauvegarde <fichier>]"
+" [--backup <file>]"
+
+"Ouvrez d'abord un disque de l'ordinateur."
+"Open a disk of the computer first."
+
+"  java -jar DiskImageExplorer.jar reparer disque --confirmer disque [--sauvegarde fichier.bin]"
+"  java -jar DiskImageExplorer.jar repair disk --confirm disk [--backup file.bin]"
+
+" entrées"
+" entries"
+
+"Réécrire l'en-tête GPT de secours (dernier secteur)"
+"Rewrite the backup GPT header (last sector)"
+
+" partition(s) retrouvée(s) écrites dans une nouvelle table MBR au secteur 0"
+" recovered partition(s) written to a new MBR table at sector 0"
+
+") vers le secteur "
+") to sector "
+
+"Réécrire la table GPT de secours (fin du disque)"
+"Rewrite the backup GPT table (end of the disk)"
+
+"                                                             montre les réparations possibles (table, amorces, fsck)"
+"                                                             shows the possible repairs (table, boot sectors, fsck)"
+
+" Image de secours : "
+" Backup image: "
+
+"Où enregistrer l'image de secours (pour pouvoir revenir en arrière)"
+"Where to save the backup image (so you can undo)"
+
+"Des modifications ne sont pas enregistrées. Annulez-les (Édition) avant de réparer le disque."
+"Some changes are not saved. Discard them (Edit menu) before repairing the disk."
+
+"&bull; une image de secours des secteurs écrasés est enregistrée (elle permet de revenir en arrière) ;"
+"&bull; a backup image of the overwritten sectors is saved (it lets you undo);"
+
+"                                                             effectue la réparation après une image de secours"
+"                                                             performs the repair after a backup image"
+
+"Réparer le disque..."
+"Repair the disk..."
+
+"Réécrire le MBR de protection (secteur 0)"
+"Rewrite the protective MBR (sector 0)"
+
+"&bull; les partitions de ce disque sont démontées (fermez ce qui les utilise) ;"
+"&bull; this disk's partitions are unmounted (close what is using them);"
+
+"Écrire l'en-tête GPT de secours (dernier secteur)"
+"Write the backup GPT header (last sector)"
+
+"Sous Windows, relancez le programme en tant qu'administrateur (clic droit, « Exécuter en tant qu'administrateur ») pour réparer un disque."
+"On Windows, restart the program as an administrator (right-click, “Run as administrator”) to repair a disk."
+
+"secteur 0 effacé : MBR de protection standard d'un disque GPT"
+"sector 0 erased: standard protective MBR of a GPT disk"
+
+") en écrivant directement dessus. Avant d'écrire :"
+") by writing to it directly. Before writing:"
+
+"Attention : écrire sur un disque est irréversible et peut détruire des données."
+"Warning: writing to a disk is irreversible and can destroy data."
+
+"Réécrire l'amorce de "
+"Rewrite the boot sector of "
+
+"  - les partitions du disque sont démontées avant l'écriture ;"
+"  - the disk's partitions are unmounted before writing;"
+
+"  - une image de secours des secteurs écrasés est enregistrée avant toute écriture ;"
+"  - a backup image of the overwritten sectors is saved before any writing;"
+
+"Écrire la table GPT de secours (fin du disque)"
+"Write the backup GPT table (end of the disk)"
+
+"\" with prompt \"DiskImage Explorer a besoin du mot de passe d'un administrateur pour réparer le disque.\""
+"\" with prompt \"DiskImage Explorer needs an administrator password to repair the disk.\""
+
+"réparation annulée"
+"repair cancelled"
+
+"réparation interrompue"
+"repair interrupted"
+
+"Réparation terminée."
+"Repair finished."
+
+" : fermez ce qui l'utilise puis réessayez"
+": close what is using it then try again"
+
+"Réparations proposées pour "
+"Repairs proposed for "
+
+"Reconstruire la table de partitions GPT"
+"Rebuild the GPT partition table"
+
+"Disque démonté : "
+"Disk unmounted: "
+
+"Pour confirmer, tapez le nom du disque <b>"
+"To confirm, type the disk name <b>"
+
+"Réparation de "
+"Repairing "
+
+" --confirmer "
+" --confirm "
+
+"</b> :"
+"</b>:"
+
+"Réparation"
+"Repair"
+
+"Réécrire la table GPT principale (secteur 2)"
+"Rewrite the primary GPT table (sector 2)"
+
+" partition(s) retrouvée(s) écrites dans une nouvelle table GPT"
+" recovered partition(s) written to a new GPT table"
+
+" depuis sa copie de secours"
+" from its backup copy"
+
+"Enregistrement de l'image de secours..."
+"Saving the backup image..."
+
+"Partition démontée : "
+"Partition unmounted: "
+
+"MBR de protection standard d'un disque GPT"
+"standard protective MBR of a GPT disk"
+
+"copie de "
+"copy of "
+
+"Réparer le disque"
+"Repair the disk"
+
+" (à remonter si besoin)"
+" (remount if needed)"
+
+" entrées recopiées depuis la copie de secours"
+" entries copied from the backup copy"
+
+"plan de réparation manquant"
+"missing repair plan"
+
+"Détail"
+"Detail"
+
+" ; corrige la table d'allocation, les dossiers et les compteurs"
+"; fixes the allocation table, the folders and the counters"
+
+"&bull; gardez si possible une image complète du disque (bouton « Créer une image ») avant de réparer."
+"&bull; if possible, keep a full image of the disk (the “Create an image” button) before repairing."
+
+"Partitions démontées : "
+"Partitions unmounted: "
+
+"impossible de démonter "
+"cannot unmount "
+
+"Pour confirmer, relancez avec : reparer "
+"To confirm, run again with: repair "
+
+"&bull; une vérification du système de fichiers (fsck) <b>ne peut pas</b> être annulée par l'image de secours ;"
+"&bull; a file-system check (fsck) <b>cannot</b> be undone by the backup image;"
+
+"Vérifier et réparer le système de fichiers de "
+"Check and repair the file system of "
+
+"Écrire la table GPT principale (secteur 2)"
+"Write the primary GPT table (sector 2)"
+
+"Le programme va réparer <b>"
+"The program will repair <b>"
+
+"recopié depuis l'en-tête principal"
+"copied from the primary header"
+
+" (pour revenir en arrière : restaurer "
+" (to undo: restore "
+
+"Sauvegarde du secteur "
+"Backing up sector "
+
+" octets (secteur "
+" bytes (sector "
+
+"exécute "
+"runs "
+
+"  - une vérification du système de fichiers ne peut PAS être annulée par l'image de secours."
+"  - a file-system check can NOT be undone by the backup image."
+
+"Réparer"
+"Repair"
+
+"Nom du disque incorrect : réparation annulée."
+"Wrong disk name: repair cancelled."
+
+"  vérification impossible : "
+"  check not possible: "
+
+"Réécrire l'en-tête GPT principal (secteur 1)"
+"Rewrite the primary GPT header (sector 1)"
+
+"Rien à réparer : la table de partitions et les amorces du disque semblent intactes."
+"Nothing to repair: the disk's partition table and boot sectors look intact."
+
+"ATTENTION : écrire sur un disque est IRRÉVERSIBLE et peut détruire des données."
+"WARNING: writing to a disk is IRREVERSIBLE and can destroy data."
+
+" ; répare le secteur d'amorce ou le superbloc détruit de "
+"; repairs the destroyed boot sector or superblock of "
+
+"la réparation a échoué (code "
+"the repair failed (code "
+
+"Décochez ce que vous ne voulez pas faire."
+"Uncheck anything you do not want to do."
+
+# --- Réparation d'image (ajout) ---
+" [--sortie nouvelle_image] [--sauvegarde <fichier>]"
+" [--output new_image] [--backup <file>]"
+
+"Les images de CD et de DVD sont en lecture seule."
+"CD and DVD images are read-only."
+
+"cette image ne peut pas être modifiée sur place : "
+"this image cannot be modified in place: "
+
+"Enregistrer l'image réparée sous"
+"Save the repaired image as"
+
+"Le programme va réparer l'image <b>"
+"The program will repair the image <b>"
+
+"cette image ne peut pas être modifiée sur place ("
+"this image cannot be modified in place ("
+
+"Attention : la réparation écrit dans l'image et peut détruire des données."
+"Warning: the repair writes into the image and can destroy data."
+
+"Réparer l'image"
+"Repair the image"
+
+"Enregistrement dans l'image..."
+"Saving into the image..."
+
+"« Dans une nouvelle image » laisse l'image d'origine intacte et écrit le résultat réparé dans un nouveau fichier."
+"“To a new image” leaves the original image untouched and writes the repaired result to a new file."
+
+") : ajoutez --sortie nouvelle_image.img ou .vmdk"
+"): add --output new_image.img or .vmdk"
+
+"image non disponible"
+"image not available"
+
+"ATTENTION : la réparation modifie le fichier image ; gardez-en une copie, ou utilisez --sortie pour écrire dans une nouvelle image."
+"WARNING: the repair modifies the image file; keep a copy, or use --output to write to a new image."
+
+"Enregistrement de la nouvelle image..."
+"Saving the new image..."
+
+"Dans une nouvelle image..."
+"To a new image..."
+
+" Nouvelle image : "
+" New image: "
+
+"Restauration de la position "
+"Restoring position "
+
+"« Réparer l'image » écrit dans le fichier ouvert (gardez-en une copie, ou une image de secours est enregistrée pour revenir en arrière). "
+"“Repair the image” writes into the open file (keep a copy, or a backup image is saved so you can undo). "
+
+"  java -jar DiskImageExplorer.jar reparer image --confirmer image [--sortie nouvelle_image] [--sauvegarde fichier.bin]"
+"  java -jar DiskImageExplorer.jar repair image --confirm image [--output new_image] [--backup file.bin]"
+
+"  java -jar DiskImageExplorer.jar restaurer fichier.bin        réécrit l'image de secours (annule)"
+"  java -jar DiskImageExplorer.jar restore file.bin            writes the backup image back (undo)"
+
+"  java -jar DiskImageExplorer.jar reparer disque_ou_image [--partitions-perdues]"
+"  java -jar DiskImageExplorer.jar repair disk_or_image [--lost-partitions]"
+
+"Réparation d'un disque de l'ordinateur ou d'une image (ÉCRITURE IRRÉVERSIBLE, voir le mode d'emploi) :"
+"Repairing a disk of the computer or an image (IRREVERSIBLE WRITING, see the manual):"
+
+# --- Astuce partitions perdues (ajout) ---
+"Rien à réparer pour l'instant : lancez d'abord « Rechercher des partitions perdues »."
+"Nothing to repair for now: run “Search for lost partitions” first."
+
+"Rien à réparer pour l'instant. Si le disque est abîmé, ajoutez --partitions-perdues"
+"Nothing to repair for now. If the disk is damaged, add --lost-partitions"
+
+"Rien à réparer pour l'instant."
+"Nothing to repair for now."
+
+" détruites et les tables effacées ne sont réparables qu'après cette recherche."
+" sectors and erased tables can only be repaired after that search."
+
+" (ou --partitions-perdues --approfondi) pour retrouver les partitions, puis relancez : les amorces"
+" (or --lost-partitions --deep) to find the partitions, then run it again: destroyed boot"
+
+"Astuce : s'il manque encore une amorce ou une table à réparer, lancez « Rechercher des partitions perdues » puis réessayez."
+"Tip: if a boot sector or a table still needs repairing, run “Search for lost partitions” then try again."
+
+"Fermer"
+"Close"
+
+"Si le disque est abîmé, lancez d'abord « Rechercher des partitions perdues » : les secteurs d'amorce détruits et les tables de partitions effacées ne sont réparables qu'une fois les partitions retrouvées et ajoutées à la liste de gauche. Relancez ensuite « Réparer le disque »."
+"If the disk is damaged, run “Search for lost partitions” first: destroyed boot sectors and erased partition tables can only be repaired once the partitions are found and added to the list on the left. Then run “Repair the disk” again."
+
+# --- Partitions RAW (ajout) ---
+" (amorce de secours)"
+" (backup boot sector)"
+
+" (RAW : amorce de secours)"
+" (RAW: backup boot sector)"
+
+" Sa copie de secours est lue à la place ; « Réparer le disque » peut la remettre en place."
+" Its backup copy is read instead; “Repair the disk” can put it back in place."
+
+" : secteur d'amorce détruit (Windows affiche la partition en RAW)."
+": boot sector destroyed (Windows shows the partition as RAW)."
+
+" : en-tête de volume détruit (le volume ne se monte plus sur un Mac, Windows l'affiche en RAW)."
+": volume header destroyed (the volume no longer mounts on a Mac, Windows shows it as RAW)."
+
+" (en-tête de secours)"
+" (backup volume header)"
+
+"                                                             --agrandir-partition agrandit aussi la dernière partition"
+"                                                             --grow-partition also enlarges the last partition"
+
+"  java -jar DiskImageExplorer.jar agrandir image nouvelle_image --taille 40G [--agrandir-partition]"
+"  java -jar DiskImageExplorer.jar grow image new_image --size 40G [--grow-partition]"
+
+" agrandie à "
+" enlarged to "
+
+" ne s'agrandit pas ici : l'espace ajouté reste libre "
+" cannot be enlarged here: the added space stays free "
+
+" peut être agrandie avec --agrandir-partition."
+" can be enlarged with --grow-partition."
+
+"(une nouvelle partition peut y être créée)"
+"(a new partition can be created in it)"
+
+") jusqu'à la fin du disque"
+") up to the end of the disk"
+
+"Agrandir aussi la dernière partition"
+"Also enlarge the last partition"
+
+"Agrandir aussi la partition "
+"Also enlarge partition "
+
+"Agrandir aussi le système de fichiers du volume"
+"Also enlarge the volume's file system"
+
+"Agrandir le disque virtuel"
+"Enlarge virtual disk"
+
+"Agrandir le disque virtuel..."
+"Enlarge virtual disk..."
+
+"Agrandir une image (VDI, VMDK, VHD, IMG), dans une nouvelle image :"
+"Enlarge an image (VDI, VMDK, VHD, IMG) into a new image:"
+
+"Agrandir..."
+"Enlarge..."
+
+"Agrandissement de "
+"Enlarging "
+
+"Agrandissement du système de fichiers..."
+"Enlarging the file system..."
+
+"Ce fichier existe déjà. Le remplacer ?"
+"This file already exists. Replace it?"
+
+"Choisissez un autre fichier que l'image ouverte."
+"Choose a file other than the open image."
+
+"Copie temporaire de la partition"
+"Temporary copy of the partition"
+
+"Dans VirtualBox ou VMware, remplacez ensuite l'ancien disque par le nouveau dans les réglages de stockage de la machine virtuelle."
+"In VirtualBox or VMware, then replace the old disk with the new one in the virtual machine's storage settings."
+
+"Des modifications ne sont pas enregistrées. Enregistrez-les ou annulez-les (Édition) avant d'agrandir le disque."
+"Some changes are not saved. Save or undo them (Edit) before enlarging the disk."
+
+"Enregistrer le disque agrandi sous"
+"Save the enlarged disk as"
+
+"Espace ajouté laissé libre : "
+"Added space left free: "
+
+"L'image d'origine n'est pas modifiée : le disque agrandi est écrit dans une nouvelle image, où l'espace ajouté ne prend pas de place tant qu'il est vide."
+"The original image is not changed: the enlarged disk is written to a new image, where the added space takes no room while it is empty."
+
+"La nouvelle taille doit dépasser la taille actuelle ("
+"The new size must be larger than the current size ("
+
+"Le système de fichiers NTFS "
+"The NTFS file system "
+
+"Le système de fichiers ext "
+"The ext file system "
+
+"Nouvelle taille :"
+"New size:"
+
+"Ouvrez d'abord une image de disque."
+"Open a disk image first."
+
+"Partition "
+"Partition "
+
+"Table GPT : copie de secours déplacée à la nouvelle fin du disque"
+"GPT table: backup copy moved to the new end of the disk"
+
+"Taille actuelle : "
+"Current size: "
+
+"Volume agrandi à "
+"Volume enlarged to "
+
+"Windows fera une vérification rapide au premier démarrage."
+"Windows will run a quick check on first start."
+
+"aucune partition à agrandir"
+"no partition to enlarge"
+
+"ce type de table de partitions ne s'agrandit pas ici : seul le disque est agrandi"
+"this kind of partition table cannot be enlarged here: only the disk is enlarged"
+
+"de la partition "
+"of partition "
+
+"du volume"
+"of the volume"
+
+"la dernière partition est chiffrée : seul le disque est agrandi"
+"the last partition is encrypted: only the disk is enlarged"
+
+"la dernière partition est lue par une copie de secours : réparez d'abord le disque"
+"the last partition is read through a backup copy: repair the disk first"
+
+"la dernière partition est une partition étendue (partitions logiques) : non pris en charge"
+"the last partition is an extended partition (logical partitions): not supported"
+
+"la dernière partition n'a pas de système de fichiers lisible : seul le disque est agrandi"
+"the last partition has no readable file system: only the disk is enlarged"
+
+"la nouvelle taille doit dépasser la taille actuelle ("
+"the new size must be larger than the current size ("
+
+"la table GPT du début du disque est abîmée : réparez d'abord le disque"
+"the GPT table at the start of the disk is damaged: repair the disk first"
+
+"le fichier existe déjà : "
+"the file already exists: "
+
+"le système de fichiers "
+"the file system "
+
+"sudo resize2fs suivi du nom de la partition (possible pendant que le système fonctionne)."
+"sudo resize2fs followed by the partition name (possible while the system is running)."
+
+"taille illisible : "
+"unreadable size: "
+
+"un disque de l'ordinateur ne s'agrandit pas : faites-en d'abord une image"
+"a computer disk cannot be enlarged: make an image of it first"
+
+"une image de CD ou de DVD ne s'agrandit pas"
+"a CD or DVD image cannot be enlarged"
+
+"une table MBR est limitée à 2 To : choisissez une taille plus petite"
+"an MBR table is limited to 2 TB: choose a smaller size"
+
+"« Étendre le volume » agrandit la partition et NTFS ensemble."
+"“Extend Volume” enlarges the partition and NTFS together."
+
+" jusqu'à "
+" to "
+
+"  java -jar DiskImageExplorer.jar outils                       éléments complémentaires absents et commandes pour les installer"
+"  java -jar DiskImageExplorer.jar tools                        missing optional elements and the commands that install them"
+
+" sont installés."
+" are installed."
+
+"(sans objet sur "
+"(not applicable on "
+
+"ABSENT"
+"MISSING"
+
+"Commandes copiées dans le presse-papiers"
+"Commands copied to the clipboard"
+
+"Commandes à taper dans un terminal :"
+"Commands to type in a terminal:"
+
+"Commandes à taper dans une invite de commandes (ou PowerShell) :"
+"Commands to type in a command prompt (or PowerShell):"
+
+"Copier les commandes"
+"Copy the commands"
+
+"Distribution non reconnue : installez le paquet de ce nom avec son gestionnaire de paquets."
+"Distribution not recognised: install the package of this name with its package manager."
+
+"Le programme fonctionne sans ces éléments, mais les fonctions indiquées en ont besoin. Ils ne sont pas installés sur cet ordinateur ("
+"The program works without these elements, but the functions shown need them. They are not installed on this computer ("
+
+"Ne plus signaler ces éléments au démarrage (menu Aide, « Éléments complémentaires » pour les revoir)"
+"Do not report these elements at start-up any more (Help menu, “Optional elements” to see them again)"
+
+"Paquet de l'AUR : yay ou un autre assistant AUR est nécessaire."
+"AUR package: yay or another AUR helper is needed."
+
+"Pas de paquet officiel pour cette distribution."
+"No official package for this distribution."
+
+"Pour installer ce qui manque :"
+"To install what is missing:"
+
+"Sans pkexec, lancez le programme avec sudo pour lire un disque de l'ordinateur."
+"Without pkexec, start the program with sudo to read a disk of the computer."
+
+"Tous les éléments complémentaires utiles sur "
+"All the optional elements useful on "
+
+"Tout est installé."
+"Everything is installed."
+
+"lecture des disques de l'ordinateur et « Réparer le disque » (droits d'administrateur)"
+"reading the computer's disks and “Repair the disk” (administrator rights)"
+
+"présent"
+"present"
+
+"sans objet"
+"n/a"
+
+"vérifier un volume Mac OS étendu, HFS+ (Réparer le disque)"
+"check a Mac OS Extended (HFS+) volume (Repair the disk)"
+
+"vérifier une partition FAT (Réparer le disque)"
+"check a FAT partition (Repair the disk)"
+
+"vérifier une partition exFAT (Réparer le disque)"
+"check an exFAT partition (Repair the disk)"
+
+"Éléments complémentaires"
+"Optional elements"
+
+"Éléments complémentaires ("
+"Optional elements ("
+
+"Éléments complémentaires..."
+"Optional elements..."
+
+") :"
+"):"
+
+" ; Windows le vérifiera au premier démarrage"
+"; Windows will check it on first start"
+
+" est agrandi lui aussi."
+" is enlarged too."
+
+" est agrandi lui aussi. "
+" is enlarged too. "
+
+" plein : agrandissement NTFS impossible ici"
+" is full: NTFS cannot be enlarged here"
+
+"$Bitmap NTFS illisible"
+"NTFS $Bitmap unreadable"
+
+") ; il s'agrandit ensuite sous Linux : "
+"); it is enlarged afterwards in Linux: "
+
+". Ou laissez l'espace libre : dans Windows, Gestion des disques, clic droit sur la partition, "
+". Or leave the space free: in Windows, Disk Management, right-click the partition, "
+
+"La partition est agrandie, pas son système de fichiers ext ("
+"The partition is enlarged, but not its ext file system ("
+
+"Le système de fichiers ext ne peut pas aller plus loin sans déplacer de données (place prévue à sa création pour la table des groupes épuisée) : le reste de la partition reste libre"
+"The ext file system cannot go further without moving data (the room set aside at its creation for the group table is used up): the rest of the partition stays free"
+
+"Les PDF s'ouvrent dans le lecteur de l'ordinateur<br>(Aperçu, Edge, Acrobat...)."
+"PDF files open in the computer's viewer<br>(Preview, Edge, Acrobat...)."
+
+"Les vidéos et les sons s'ouvrent dans le lecteur de l'ordinateur<br>(QuickTime, Films et TV, VLC...)."
+"Videos and sounds open in the computer's player<br>(QuickTime, Movies & TV, VLC...)."
+
+"Sous Windows, les outils de vérification des systèmes de fichiers (e2fsck, fsck...) n'existent pas : « Réparer le disque » remet en place tables et amorces sans vérifier les fichiers."
+"On Windows, the file system check tools (e2fsck, fsck...) do not exist: “Repair the disk” puts tables and boot sectors back without checking the files."
+
+"Système de fichiers NTFS agrandi à "
+"NTFS file system enlarged to "
+
+"Système de fichiers ext agrandi à "
+"ext file system enlarged to "
+
+"Windows est en veille prolongée ou s'est arrêté avec le démarrage rapide (hiberfil.sys) : l'arrêter complètement (Maj enfoncée en cliquant sur Arrêter) avant d'agrandir"
+"Windows is hibernated or was shut down with Fast Startup (hiberfil.sys): shut it down completely (hold Shift while clicking Shut down) before enlarging"
+
+"ce système de fichiers ext utilise une organisation (meta_bg, sparse_super2 ou bigalloc) qui ne s'agrandit pas ici"
+"this ext file system uses a layout (meta_bg, sparse_super2 or bigalloc) that cannot be enlarged here"
+
+"dernier groupe de blocs ext non initialisé : lancer e2fsck avant d'agrandir"
+"last ext block group not initialized: run e2fsck before enlarging"
+
+"informations du volume NTFS illisibles"
+"NTFS volume information unreadable"
+
+"inode de redimensionnement ext abîmé : lancer e2fsck avant d'agrandir"
+"ext resize inode damaged: run e2fsck before enlarging"
+
+"le système de fichiers ext est marqué comme contenant des erreurs : lancer e2fsck avant de l'agrandir"
+"the ext file system is marked as having errors: run e2fsck before enlarging it"
+
+"le système de fichiers ext n'a pas été démonté proprement : le monter puis le démonter une fois sous Linux (ou lancer e2fsck) avant de l'agrandir"
+"the ext file system was not unmounted cleanly: mount and unmount it once in Linux (or run e2fsck) before enlarging it"
+
+"le volume NTFS est marqué à vérifier (Windows ne l'a pas fermé proprement) : démarrer Windows une fois avant de l'agrandir"
+"the NTFS volume is marked for checking (Windows did not close it cleanly): start Windows once before enlarging it"
+
+"le volume NTFS est marqué à vérifier : démarrer Windows une fois (chkdsk) avant de l'agrandir"
+"the NTFS volume is marked for checking: start Windows once (chkdsk) before enlarging it"
+
+"pas de système de fichiers NTFS"
+"no NTFS file system"
+
+"pas de système de fichiers ext"
+"no ext file system"
+
+"réparer une partition NTFS (Réparer le disque)"
+"repair an NTFS partition (Repair the disk)"
+
+"superbloc ext incohérent"
+"inconsistent ext superblock"
+
+"trop d'inodes pour un système de fichiers ext"
+"too many inodes for an ext file system"
+
+"volume NTFS trop grand"
+"NTFS volume too large"
+
+"vérifier une partition ext (Réparer le disque)"
+"check an ext partition (Repair the disk)"
