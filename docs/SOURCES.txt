@@ -1,0 +1,166 @@
+DiskImage Explorer 1.0 : notes sur les sources
+==============================================
+
+README.md     présentation du dépôt (README.en.md en anglais)
+NOTICE.md     origine et licence des volumes d'essai venus d'autres projets
+build.sh      compile pour Java 8 et prépare release/ (programme prêt à l'emploi et archive ZIP)
+build.bat     la même chose sous Windows (sans l'archive ZIP)
+manifest.txt  manifeste du .jar
+dist/         fichiers livrés avec le .jar : lanceurs, LISEZMOI.txt (mode d'emploi), README.txt (résumé en anglais)
+release/      programme compilé (release/DiskImageExplorer), son archive ZIP et l'archive des images d'essai
+images_de_test/  petits volumes pour essayer chaque fonction (voir son LISEZMOI.txt)
+src/      sources Java (paquet fr.diolum.diskimage) et traduction anglaise (lang_en.txt)
+test/     gen.py fabrique de petites images de disque SCO au contenu fictif
+          (dont un disque à zone réservée de plusieurs cylindres, avec du remplissage
+          après la table des divisions)
+          gen_exfat.py fabrique une image exFAT avec fichiers fragmentés
+          gen_cd.py fabrique des images NRG et BIN/CUE (audio, multisession)
+          gen_dmg.py fabrique des DMG (non compressés, zlib, bzip2, ADC, LZFSE, LZMA)
+          à partir d'une image brute (pip install pyliblzfse pour LZFSE)
+          CodecTest.java compare les décompresseurs (bzip2, xz, LZMA, zstd, LZ4, LZFSE)
+          aux fichiers produits par les outils de référence
+          ref_dir.py liste de référence d'un dossier de l'ordinateur
+          carve_check.py compare les fichiers retrouvés par « recuperer » aux originaux
+          ref_vmfs.py liste de référence d'un VMFS avec dissect.vmfs (ses images de test
+          sont dans le paquet source de dissect.vmfs), à comparer à TreeDump.java
+          ref_iso.py liste de référence d'une ISO avec pycdlib (pip install pycdlib)
+          DiskMd5.java empreinte du disque entier, pour comparer les formats de disque virtuel
+          ref_dissect.py et compare.py comparent le contenu lu à celui du lecteur
+          indépendant dissect (pip install dissect.ntfs dissect.fat dissect.extfs
+          dissect.apfs dissect.btrfs dissect.xfs dissect.squashfs dissect.ffs)
+          gen_apfs_vecteurs.py et ApfsCryptoTest.java vérifient le déverrouillage APFS :
+          AES, ouverture des clés, PBKDF2 et AES-XTS contre pycryptodome, puis lectures
+          partielles d'un volume chiffré (ref_dissect.py accepte son mot de passe)
+          bitlocker_ref.py compare un volume BitLocker déchiffré à celui que rend
+          dissect.fve ; bitlocker_build.py fabrique un volume BitLocker complet à partir
+          d'une image d'essai de dissect.fve et d'un NTFS en clair ; bitlocker.sh enchaîne
+          les essais : volumes déchiffrés, secrets refusés, fichiers des volumes fabriqués,
+          partition dans un disque GPT puis table effacée
+          (pip install dissect.fve pycryptodome ; images d'essai dans son paquet source)
+          bitlocker_petit.py fabrique un volume BitLocker de quelques Mo en déplaçant les
+          informations BitLocker d'une image d'essai dans un petit volume
+          images_de_test.sh fabrique le dossier des images d'essai distribuées avec le
+          programme (il lui faut les droits root : montages ntfs-3g et exfat par FUSE)
+          SelfTest.java pilote la fenêtre et enregistre des captures d'écran
+          EditTest.java pilote le mode édition (ajout, enregistrement) avec captures
+          edit_fat.sh et edit_ext.sh modifient des images FAT et ext puis les contrôlent
+          avec fsck.fat et e2fsck (paquets dosfstools, mtools et e2fsprogs)
+          partitions_perdues.sh efface la table de partitions et le début des partitions
+          d'une image, puis vérifie que tout est retrouvé (paquet gdisk)
+          image_formats.sh copie une image dans chaque format et la compare à la source
+          après reconversion par qemu-img (paquet qemu-utils)
+docs/     ces notes et les captures du README
+
+Le programme n'utilise aucune bibliothèque extérieure : un JDK suffit pour le compiler.
+Compiler pour Java 8 (avec un JDK 9 ou plus récent) :
+
+    mkdir build
+    javac --release 8 -encoding UTF-8 -d build src/fr/diolum/diskimage/*.java
+    cp src/fr/diolum/diskimage/lang_*.txt build/fr/diolum/diskimage/
+    jar cfm DiskImageExplorer.jar manifest.txt -C build .
+
+Les scripts build.sh et build.bat de la racine font ces étapes, puis rangent le .jar et les
+fichiers de dist/ dans release/DiskImageExplorer.
+
+Avec un JDK 8, remplacer « --release 8 » par « -source 8 -target 8 ».
+
+Langues : les textes des sources sont en français, entourés de Lang.t("..."). La
+traduction anglaise est lang_en.txt : des couples de lignes entre guillemets, le texte
+français tel qu'il est écrit dans les sources, puis sa traduction. Pour un nouveau
+texte, l'écrire dans Lang.t("...") et ajouter son couple à lang_en.txt ; sans couple,
+il reste affiché en français. L'option -Ddiskimage.langue.manquants=fichier note dans
+ce fichier les textes demandés sans traduction. Pour une autre langue, copier
+lang_en.txt en lang_xx.txt, à ranger avec les classes ou à côté du .jar. Les scripts
+d'essai lancent le programme en français (-Ddiskimage.langue=fr), car ils lisent ses
+messages.
+
+Rôle des fichiers de src/ :
+
+    Lang.java        langue du programme : choix (option, menu, langue du système),
+                     lecture de lang_xx.txt, traduction des textes
+
+    DiskImage.java   accès au disque : image brute, cache de lecture, couche des
+                     modifications en attente (enregistrées seulement sur demande)
+    Disk.java        tables de partitions MBR et GPT, table des divisions SCO, noms, liens,
+                     enregistrement des modifications, choix du lecteur de chaque partition
+    Schemes.java     autres tables : Apple, BSD, Sun, Solaris x86, SGI, Amiga, Atari,
+                     LVM2, RAID md en miroir
+    MacImages.java   images Apple DMG (UDIF), .sparseimage, .sparsebundle
+    Ewf.java         images EnCase / EWF (.E01, .s01), en plusieurs fichiers
+    Split.java       images brutes découpées (.001, .002...)
+    PhysicalDisks.java  disques de l'ordinateur : liste (diskutil, PowerShell, lsblk),
+                     lecture alignée sur les secteurs, droits d'administrateur
+    DiskHelper.java  lecteur de disques sans fenêtre lancé en administrateur (macOS,
+                     Linux), qui répond par deux tubes nommés
+    Repair.java      réparation d'un disque de l'ordinateur : plan (table MBR ou GPT,
+                     amorces et superblocs de secours, vérification fsck du système de
+                     fichiers), image de secours, démontage, écriture, restauration
+    DiskRepairHelper.java  applique un plan de réparation en administrateur, sans fenêtre
+    Grow.java        agrandissement d'un disque virtuel dans une nouvelle image : table MBR
+                     ou GPT, dernière partition et son système de fichiers (sur une copie)
+    ExtGrow.java     agrandissement d'un ext2/3/4 : nouveaux groupes de blocs, table des
+                     groupes étendue dans la place réservée, inode de redimensionnement refait
+    NtfsGrow.java    agrandissement d'un NTFS : secteur d'amorce et sa copie, $Bitmap,
+                     $BadClus, volume marqué à vérifier pour chkdsk
+    Tools.java       programmes du système utilisés sous Linux (pkexec, outils fsck) :
+                     présence et commande d'installation selon la distribution
+    VmfsFs.java      VMFS 5 et 6 de VMware ESXi, avec le gestionnaire de volumes LVM
+    Carver.java      recherche de fichiers effacés : zones libres, signatures, fin des
+                     fichiers d'après leur structure
+    CarverMore.java  types ajoutés à la recherche : RAR, TAR, EXE et DLL, classes et sources
+                     Java, SVG, STL, OBJ, 3MF, iWork, images de disque
+    CarvedFs.java    fichiers retrouvés présentés comme une partition
+    Codecs.java      décompresseurs : zlib, bzip2, ADC, LZVN, LZFSE, LZ4, LZO, LZMA,
+                     LZMA2, XZ
+    Zstd.java        décompresseur Zstandard
+    Decmpfs.java     fichiers compressés de HFS+ et APFS
+    HfsFs.java       HFS+, HFSX, HFS
+    ApfsFs.java      APFS (conteneur, volumes, fichiers compressés)
+    ApfsCrypto.java  volumes APFS chiffrés : trousseaux de clés, mot de passe (PBKDF2),
+                     ouverture des clés (RFC 3394)
+    Bitlocker.java   volumes BitLocker : blocs d'informations, mot de passe, clé de
+                     récupération, fichier .BEK, clé en clair, volume déchiffré (secteurs
+                     déplacés, zones réservées, chiffrement partiel)
+    LockedFs.java    volume chiffré encore verrouillé (BitLocker, APFS)
+    VolumeCipher.java  déchiffrement des secteurs : AES-XTS, AES-CBC, diffuseur Elephant
+    Aes.java         AES par blocs : celui de Java, ou celui écrit ici pour les Java 8
+                     anciens qui refusent les clés de 256 bits (-Ddiskimage.aes=interne
+                     impose le second, pour l'essayer)
+    UfsFs.java       UFS1, UFS2
+    XfsFs.java       XFS v4 et v5
+    BtrfsFs.java     Btrfs (un disque, compression, sous-volumes)
+    SquashFs.java    SquashFS 4
+    RomFs.java       cramfs, romfs
+    MoreFs.java      reconnaissance de ces systèmes de fichiers
+    Export.java      enregistrement du disque dans une nouvelle image (.vmdk ou .img)
+    Imager.java      image d'un disque ou d'une partition, conversion : écriture VMDK, VHD et
+                     VDI dynamiques et image brute, secteurs illisibles, relecture de contrôle
+    PartitionFinder.java  partitions perdues : signatures de début de partition, copies de
+                     secours (NTFS, FAT32, exFAT, ext, HFS+, Btrfs), recherche rapide ou approfondie
+    Editor.java      ajout de fichiers et de dossiers de l'ordinateur dans une partition
+    ScoFs.java       systèmes de fichiers HTFS, EAFS et System V
+    NtfsFs.java      NTFS (MFT, listes d'attributs, compression LZNT1, index, liens)
+    ExFatFs.java     exFAT
+    ExtFs.java       ext2, ext3, ext4 (blocs indirects, extents, données dans l'inode),
+                     lecture et modification (sommes de contrôle metadata_csum comprises)
+    FatFs.java       FAT12, FAT16, FAT32, lecture et modification (noms longs)
+    VirtualDisks.java  disques virtuels VDI, VHD, VHDX, QCOW2, Parallels (écriture VDI, VHD)
+    Vmdk.java        VMDK (sparse, compressé, descripteur à plusieurs morceaux), archives OVA,
+                     écriture des VMDK non compressés
+    OpticalDisc.java images de CD et DVD : ISO, NRG, BIN/CUE, image brute de CD
+    IsoFs.java       ISO 9660, Joliet, Rock Ridge
+    UdfFs.java       UDF 1.02 à 2.60 (métadonnées, table VAT)
+    AudioFs.java     pistes audio présentées en WAV
+    Extractor.java   extraction, noms adaptés, liste CSV
+    Gui.java         fenêtre principale (barre d'outils, chemin, recherche, liste et
+                     icônes, glisser-déposer, coup d'œil)
+    Viewer.java      aperçu des fichiers : images, sons WAV et AIFF, texte, hexadécimal ;
+                     PDF et vidéos ouverts dans le programme de l'ordinateur
+    Icons.java       icônes dessinées (dossiers, types de fichiers, boutons)
+    Widgets.java     interrupteur, boutons de barre d'outils, barre de chemin
+    Theme.java       couleurs claires ou sombres (mode sombre de macOS)
+    Main.java        ligne de commande
+
+Images de test :
+
+    python3 test/gen.py dossier_de_sortie
