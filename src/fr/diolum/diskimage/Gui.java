@@ -2602,7 +2602,8 @@ public final class Gui extends JFrame {
                 + Lang.t("avec leurs partitions (MBR, GPT, Apple, BSD, Sun, SGI, Amiga, Atari, LVM, SCO)\n")
                 + Lang.t("et leurs systèmes de fichiers (SCO HTFS et EAFS, NTFS, exFAT, FAT, ext2/3/4, HFS+, APFS,\n")
                 + "XFS, Btrfs, UFS, SquashFS, ISO 9660, UDF...).\n\n"
-                + Lang.t("Les documents PDF sont affichés avec Apache PDFBox (licence Apache 2.0)."),
+                + Lang.t("Logiciel libre, sous licence GNU GPL version 3 (fichier LICENSE).\n")
+                + "Copyright (C) 2026 diolum.fr",
                 Lang.t("À propos"), JOptionPane.INFORMATION_MESSAGE, Icons.get("diskimage", 64));
     }
 

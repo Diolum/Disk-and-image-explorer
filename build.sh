@@ -14,7 +14,7 @@ cp src/fr/diolum/diskimage/lang_*.txt build/fr/diolum/diskimage/
 rm -rf release/DiskImageExplorer
 mkdir -p release/DiskImageExplorer
 jar cfm release/DiskImageExplorer/DiskImageExplorer.jar manifest.txt -C build .
-cp dist/* release/DiskImageExplorer/
+cp dist/* LICENSE release/DiskImageExplorer/
 chmod +x release/DiskImageExplorer/Lancer.command
 if command -v zip >/dev/null 2>&1; then
     rm -f "release/DiskImageExplorer_V$VERSION.zip"

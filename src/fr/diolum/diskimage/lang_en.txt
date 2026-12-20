@@ -1507,9 +1507,6 @@
 "et leurs systèmes de fichiers (SCO HTFS et EAFS, NTFS, exFAT, FAT, ext2/3/4, HFS+, APFS,\n"
 "and their file systems (SCO HTFS and EAFS, NTFS, exFAT, FAT, ext2/3/4, HFS+, APFS,\n"
 
-"Les documents PDF sont affichés avec Apache PDFBox (licence Apache 2.0)."
-"PDF documents are displayed with Apache PDFBox (Apache 2.0 license)."
-
 "Partition inconnue ou illisible"
 "Unknown or unreadable partition"
 
@@ -3997,3 +3994,6 @@
 
 "vérifier une partition ext (Réparer le disque)"
 "check an ext partition (Repair the disk)"
+
+"Logiciel libre, sous licence GNU GPL version 3 (fichier LICENSE).\n"
+"Free software, under the GNU GPL version 3 license (LICENSE file).\n"

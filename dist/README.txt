@@ -319,3 +319,12 @@ Limits
   the "Repair the disk" function writes, on request and after confirmation.
 - ext and NTFS enlargement was checked with e2fsck and ntfs-3g on file systems
   made by mkfs and mkntfs, not on the disk of a real Windows PC.
+
+License
+-------
+DiskImage Explorer is free software, released under the GNU GPL version 3 (LICENSE
+file, shipped with the program): anyone may use, study, modify and redistribute
+it, provided that modified versions stay under the same license, with their
+sources. The sources are published together with the program.
+
+Copyright (C) 2026 diolum.fr

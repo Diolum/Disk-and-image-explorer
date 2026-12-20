@@ -803,3 +803,12 @@ Limites connues
 - Les noms longs en EAFS, les blocs de 512 et 2048 octets et les systèmes HTFS à
   plusieurs groupes d'inodes sont gérés mais n'ont pas pu être essayés sur de vrais
   disques.
+
+Licence
+-------
+DiskImage Explorer est un logiciel libre, publié sous licence GNU GPL version 3
+(fichier LICENSE, livré avec le programme) : chacun peut l'utiliser, l'étudier, le
+modifier et le redistribuer, à condition que les versions modifiées restent sous la
+même licence, avec leurs sources. Les sources sont publiées avec le programme.
+
+Copyright (C) 2026 diolum.fr

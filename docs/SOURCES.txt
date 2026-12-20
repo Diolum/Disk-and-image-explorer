@@ -2,6 +2,7 @@ DiskImage Explorer 1.0 : notes sur les sources
 ==============================================
 
 README.md     présentation du dépôt (README.en.md en anglais)
+LICENSE       licence du programme : GNU GPL version 3
 NOTICE.md     origine et licence des volumes d'essai venus d'autres projets
 build.sh      compile pour Java 8 et prépare release/ (programme prêt à l'emploi et archive ZIP)
 build.bat     la même chose sous Windows (sans l'archive ZIP)

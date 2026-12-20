@@ -14,4 +14,5 @@ mkdir release\DiskImageExplorer
 jar cfm release\DiskImageExplorer\DiskImageExplorer.jar manifest.txt -C build .
 if errorlevel 1 exit /b 1
 copy /y dist\* release\DiskImageExplorer\ >nul
+copy /y LICENSE release\DiskImageExplorer\ >nul
 echo release\DiskImageExplorer\DiskImageExplorer.jar
