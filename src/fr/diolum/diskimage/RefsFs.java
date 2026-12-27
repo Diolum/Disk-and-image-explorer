@@ -4,10 +4,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * ReFS 3, the file system of Windows Server and of the Dev Drives of Windows 11. Written from public descriptions of the
@@ -34,7 +35,7 @@ final class RefsFs extends Runs {
     private final int cluster, slots, major, minor;
     private final long clusters;
     private long perContainer;
-    /** Where each container really is; a negative place when its contents are compressed. */
+    /** Where each container really is; -1 when its contents are compressed. */
     private Map<Long, Long> containers;
     private final Map<Long, Row> objects = new HashMap<Long, Row>();
     private final byte[] checkpoint;
@@ -90,10 +91,9 @@ final class RefsFs extends Runs {
         for (Row r : root(7, 8)) {
             if (r.valueLength < 0xA0 || r.keyLength < 8) continue;
             perContainer = Bin.u32(r.b, r.value + 0x18);
-            boolean packed = false;
-            for (int i = 0x30; i < 0x4C; i++) packed |= r.b[r.value + i] != 0;
-            long at = Bin.u64(r.b, r.value + r.valueLength - 16);
-            places.put(Bin.u64(r.b, r.key), packed ? -1 - at : at);
+            // Compressed, compacted, or incomplete: its blocks are not where the row says.
+            boolean packed = (Bin.u32(r.b, r.value + 0x14) & 0x80A) != 0 || Bin.u32(r.b, r.value + 0x4C) != 1;
+            places.put(Bin.u64(r.b, r.key), packed ? -1 : Bin.u64(r.b, r.value + r.valueLength - 16));
         }
         if (places.isEmpty() || perContainer < 256 || (perContainer & perContainer - 1) != 0) throw damaged();
         containers = places;
@@ -165,7 +165,10 @@ final class RefsFs extends Runs {
     private byte[] page(byte[] ref, int o) throws IOException {
         byte[] p = new byte[slots * cluster];
         for (int i = 0; i < slots; i++) System.arraycopy(at(real(Bin.u64(ref, o + 8 * i)) * cluster, cluster), 0, p, i * cluster, cluster);
-        if (!Bin.latin1(p, 0, 4).equals("MSB+") || !good(p, ref, o)) throw new IOException(Lang.t("page de table ReFS abîmée"));
+        // A page also says which address it was written for.
+        boolean own = true;
+        for (int i = 0; i < slots; i++) own &= Bin.u64(p, 32 + 8 * i) == Bin.u64(ref, o + 8 * i);
+        if (!own || !Bin.latin1(p, 0, 4).equals("MSB+") || !good(p, ref, o)) throw new IOException(Lang.t("page de table ReFS abîmée"));
         return p;
     }
 
@@ -260,7 +263,9 @@ final class RefsFs extends Runs {
 
     @Override List<Object[]> names(Node dir) throws IOException {
         List<Object[]> out = new ArrayList<Object[]>();
-        for (Row r : object(dir.id)) {
+        List<Row> lines = object(dir.id);
+        keep(dir.id, lines);
+        for (Row r : lines) {
             if (r.keyLength < 6 || Bin.u16(r.b, r.key) != 0x30) continue;
             Item n = new Item();
             boolean inside = (Bin.u16(r.b, r.key + 2) & 1) != 0;
@@ -284,18 +289,43 @@ final class RefsFs extends Runs {
                 }
             }
             if (n.id == 0) n.id = n.ordinal;
+            if ((n.mode & 0170000) != 040000) measure(n);
             if ((n.mode & 0170000) != 040000 && (tag == 0xA000000CL || tag == 0xA000001DL)) link(n);
             out.add(new Object[] { new String(r.b, r.key + 4, r.keyLength - 4, StandardCharsets.UTF_16LE), n });
         }
         return out;
     }
 
+    /** The size next to a name is only a copy, sometimes an old one: the right one is in the record. */
+    private void measure(Item n) {
+        try {
+            for (Row r : attributes(n)) if (version(r) == 0x1000) n.size = size(r);
+            n.links = (int) Math.max(1, Bin.u32(n.record.b, n.record.value + 0x98));
+        } catch (IOException | RuntimeException e) {
+            // reading the file will say what is wrong
+        }
+    }
+
+    /** The records kept apart in each folder, by number; those of the last folders asked for. */
+    private final Map<Long, Map<Long, Row>> apart = Collections.synchronizedMap(new LinkedHashMap<Long, Map<Long, Row>>(16, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<Long, Map<Long, Row>> e) { return size() > 200; }
+    });
+
+    private Map<Long, Row> keep(long folder, List<Row> lines) {
+        Map<Long, Row> m = new HashMap<Long, Row>();
+        for (Row r : lines) if (r.keyLength >= 16 && r.valueLength >= 0xA8 && Bin.u32(r.b, r.key) == 0x80000040L) m.put(Bin.u64(r.b, r.key + 8), r);
+        apart.put(folder, m);
+        return m;
+    }
+
     /** The record of a file whose name does not hold it. */
     private Row record(Item n) throws IOException {
         if (n.record != null) return n.record;
-        for (Row r : object(n.home))
-            if (r.keyLength >= 16 && r.valueLength >= 0xA8 && Bin.u16(r.b, r.key) == 0x40 && (Bin.u64(r.b, r.key + 8) == n.ordinal || Bin.u64(r.b, r.value + 0x80) == n.ordinal)) return n.record = r;
-        throw new IOException(Lang.t("contenu du fichier ReFS introuvable"));
+        Map<Long, Row> m = apart.get(n.home);
+        if (m == null) m = keep(n.home, object(n.home));
+        Row r = m.get(n.ordinal);
+        if (r == null) throw new IOException(Lang.t("contenu du fichier ReFS introuvable"));
+        return n.record = r;
     }
 
     private List<Row> attributes(Item n) throws IOException {
@@ -334,61 +364,88 @@ final class RefsFs extends Runs {
         }
     }
 
-    @Override List<long[]> runs(Node node) throws IOException {
-        Item n = (Item) node;
-        for (Row r : attributes(n)) {
-            if (type(r) != 0x80) continue;
-            try {
-                int v = r.value;
-                boolean mark = marked(r);
-                if (mark && Bin.u32(r.b, r.key + 8) == 0x80000001L) {
-                    // A small file is kept with its attributes.
-                    int size = (int) Bin.u64(r.b, v + 0x20);
-                    if (size < 0 || v + 0x3C + size > r.b.length) throw damaged();
-                    n.inside = java.util.Arrays.copyOfRange(r.b, v + 0x3C, v + 0x3C + size);
-                    return new ArrayList<long[]>();
-                }
-                if (Bin.u32(r.b, v) != 0x88 || mark && r.keyLength >= 24 && Bin.u64(r.b, r.key + 16) != 0x1000) continue;
-                return places(n, r, v, Bin.u64(r.b, v + (mark ? 0x38 : 0x3C)), Bin.u64(r.b, v + (mark ? 0x40 : 0x44)), Bin.u32(r.b, v + (mark ? 0x50 : 0x28)));
-            } catch (RuntimeException e) {
-                throw damaged();
-            }
-        }
-        if (n.size > 0) throw new IOException(Lang.t("contenu du fichier ReFS introuvable"));
-        return new ArrayList<long[]>();
+    /** The version of its contents that an attribute describes: 0x1000 for the present one, more for those of its snapshots; 0 for something else. */
+    private static long version(Row r) {
+        if (type(r) != 0x80 || r.valueLength < 0x3C) return 0;
+        if (kept(r)) return 0x1000;
+        if (Bin.u32(r.b, r.value) != 0x88 || r.valueLength < 0xB0) return 0;
+        return marked(r) && r.keyLength >= 24 ? Bin.u64(r.b, r.key + 16) : 0x1000;
     }
 
-    private List<long[]> places(Item n, Row r, int v, long size, long valid, long flags) throws IOException {
-        if ((flags & 0x40000000L) != 0) throw new IOException(Lang.t("fichier chiffré par Windows (EFS)"));
+    /** A small file is kept with its attributes. */
+    private static boolean kept(Row r) { return marked(r) && Bin.u32(r.b, r.key + 8) == 0x80000001L; }
+
+    private static long size(Row r) { return Bin.u64(r.b, r.value + (kept(r) ? 0x20 : marked(r) ? 0x38 : 0x3C)); }
+
+    @Override List<long[]> runs(Node node) throws IOException {
+        Item n = (Item) node;
+        try {
+            Row now = null;
+            // The most recent snapshots first.
+            TreeMap<Long, Row> older = new TreeMap<Long, Row>(Collections.reverseOrder());
+            for (Row r : attributes(n)) {
+                long v = version(r);
+                if (v == 0x1000) now = r;
+                else if (v > 0x1000) older.put(v, r);
+            }
+            if (now == null) {
+                if (n.size > 0) throw new IOException(Lang.t("contenu du fichier ReFS introuvable"));
+                return new ArrayList<long[]>();
+            }
+            if (kept(now)) {
+                long size = size(now);
+                if (size < 0 || 0x3C + size > now.valueLength) throw damaged();
+                n.inside = java.util.Arrays.copyOfRange(now.b, now.value + 0x3C, now.value + 0x3C + (int) size);
+                return new ArrayList<long[]>();
+            }
+            if ((Bin.u32(now.b, now.value + (marked(now) ? 0x50 : 0x28)) & 0x40000000L) != 0) throw new IOException(Lang.t("fichier chiffré par Windows (EFS)"));
+            // The present version only lists what was written since the last snapshot; the rest is where that snapshot says.
+            TreeMap<Long, long[]> blocks = new TreeMap<Long, long[]>();
+            places(now, blocks);
+            for (Row r : older.values()) places(r, blocks);
+            List<long[]> out = new ArrayList<long[]>();
+            long size = size(now), done = 0;
+            for (Map.Entry<Long, long[]> e : blocks.entrySet()) {
+                long at = e.getKey() * cluster, bytes = Math.min(e.getValue()[0] * cluster, size - at);
+                if (e.getValue()[1] < 0 || bytes <= 0) continue;
+                out.add(new long[] { at, real(e.getValue()[1]) * cluster, bytes });
+                done = at + bytes;
+            }
+            // What was never written reads as zeros.
+            if (done < size) out.add(new long[] { done, -1, size - done });
+            return out;
+        } catch (RuntimeException e) {
+            throw damaged();
+        }
+    }
+
+    /** Adds the places of a version to blocks { count, place, or -1 for zeros }, leaving alone what a more recent one already gave. */
+    private void places(Row r, TreeMap<Long, long[]> blocks) throws IOException {
         List<Row> l = new ArrayList<Row>();
-        rows(r.b, v + 0x88, true, l, 0);
-        Collections.sort(l, new Comparator<Row>() {
-            @Override public int compare(Row a, Row b) { return Long.compare(Bin.u64(a.b, a.start + 12), Bin.u64(b.b, b.start + 12)); }
-        });
-        List<long[]> out = new ArrayList<long[]>();
-        long end = 0, last = Math.max(size, n.size);
+        rows(r.b, r.value + 0x88, true, l, 0);
         for (Row x : l) {
-            long place = Bin.u64(x.b, x.start), at = Bin.u64(x.b, x.start + 12), count = Bin.u32(x.b, x.start + 20);
+            long place = Bin.u64(x.b, x.start), at = Bin.u64(x.b, x.start + 12), end = at + Bin.u32(x.b, x.start + 20);
             int state = Bin.u16(x.b, x.start + 8);
-            if (at * cluster < end) throw damaged();
+            if (at < 0 || end > 1L << 48) throw damaged();
             if ((state & 0x800) != 0) throw new IOException(Lang.t("fichier chiffré par Windows (EFS)"));
             // Holes, and places reserved but never written.
-            if ((state & 0x20) != 0 || state != 0 && (state & 0x10) == 0) continue;
-            while (count > 0) {
-                long k = Math.min(count, perContainer - (place & perContainer - 1)), bytes = Math.min(k * cluster, valid - at * cluster);
-                if (bytes > 0) out.add(new long[] { at * cluster, real(place) * cluster, bytes });
-                end = (at + k) * cluster;
+            boolean zeros = (state & 0x20) != 0 || state != 0 && (state & 0x10) == 0;
+            while (at < end) {
+                Map.Entry<Long, long[]> before = blocks.floorEntry(at);
+                Long next = blocks.higherKey(at);
+                long k = end - at;
+                if (before != null && before.getKey() + before.getValue()[0] > at) k = Math.min(k, before.getKey() + before.getValue()[0] - at);
+                else {
+                    if (next != null) k = Math.min(k, next - at);
+                    if (!zeros) k = Math.min(k, perContainer - (place & perContainer - 1));
+                    blocks.put(at, new long[] { k, zeros ? -1 : place });
+                }
+                at += k;
                 place += k;
                 // Half of the numbers are not used: the next container starts further.
-                if ((place & perContainer - 1) == 0) place += perContainer;
-                at += k;
-                count -= k;
+                if (!zeros && (place & perContainer) != 0) place += perContainer;
             }
         }
-        // What was never written reads as zeros.
-        long done = out.isEmpty() ? 0 : out.get(out.size() - 1)[0] + out.get(out.size() - 1)[2];
-        if (done < last) out.add(new long[] { done, -1, last - done });
-        return out;
     }
 
     // ---------------------------------------------------------------- FileSystem
@@ -424,7 +481,7 @@ final class RefsFs extends Runs {
         if (label != null) l.add(new String[] { Lang.t("Nom du volume"), label });
         l.add(new String[] { Lang.t("Taille"), Bin.size(clusters * cluster) });
         l.add(new String[] { Lang.t("Taille de bloc"), cluster + Lang.t(" octets") });
-        l.add(new String[] { Lang.t("Remarque"), Lang.t("lecture écrite d'après la documentation du format, à confirmer sur un vrai volume") });
+        l.add(new String[] { Lang.t("Remarque"), Lang.t("lecture à confirmer sur un volume entier créé par Windows") });
         return l;
     }
 }

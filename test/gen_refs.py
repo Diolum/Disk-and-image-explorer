@@ -3,6 +3,7 @@
 
 Ils sont écrits d'après les mêmes descriptions du format que RefsFs.java : ils vérifient que le programme fait ce qui est
 décrit, pas que la description est juste. Un vrai volume, créé par Windows, reste à essayer.
+Le fichier « comprimé » est dans une zone compressée par ReFS : le programme doit refuser de le lire, et lire tous les autres.
 """
 import hashlib
 import random
@@ -44,11 +45,11 @@ def crc32c(b):
 FT = lambda t: (t + 11644473600) * 10**7
 
 
-def build(path, CL, old, refs):
+def build(path, CL, old, refs, sha=False):
     P = 4 if CL == 4096 else 1
     CPC = 16384 if CL == 4096 else 1024
     shift = CPC.bit_length()
-    phys = {2: 3, 3: 1, 4: 2, 5: 0}  # container -> index of its real place
+    phys = {2: 3, 3: 1, 4: 2, 5: 0, 6: 4}  # container -> index of its real place
     total = CPC * 5
     disk = {}
 
@@ -108,6 +109,8 @@ def build(path, CL, old, refs):
         assert len(b) == PG, (len(b), PG)
         for i in range(P):
             put(lc[i] if isreal else real(lc[i]), b[i * CL : i * CL + CL])
+        if sha:
+            return struct.pack('<4Q', *lc) + struct.pack('<HBBI', 0, 4, 8, 32) + hashlib.sha256(b).digest()
         return struct.pack('<4Q', *lc) + struct.pack('<HBBI', 0, 2, 8, 8) + struct.pack('<Q', crc64(b))
 
     def tree(items, oid, isreal=False):
@@ -134,6 +137,35 @@ def build(path, CL, old, refs):
             keys = [k for k, _ in rf]
             level += 1
 
+    def versions():
+        """A file changed after each of its two snapshots: its contents, then { version: places }. Each version only lists what it wrote."""
+        new = lambda: R.randbytes(CL)
+        first = [new() for _ in range(12)]
+        second = {3: new(), 4: new(), 9: new()}
+        third = {4: new(), 5: new(), 12: new()}
+        blocks = first + [b'\0' * CL] * 3
+        for m in (second, third):
+            for k, b in m.items():
+                blocks[k] = b
+        # Emptied, then reserved without being written, since the last snapshot; the end belongs to no version.
+        blocks[7] = blocks[9] = b'\0' * CL
+        places = {}
+        for name, m in ((0x1001, dict(enumerate(first))), (0x1002, second), (0x1000, third)):
+            l = []
+            for k in sorted(m):
+                v = alloc(1)
+                put(real(v), m[k])
+                if l and l[-1][0] + l[-1][3] == v and l[-1][2] + l[-1][3] == k:
+                    l[-1] = l[-1][:3] + (l[-1][3] + 1,)
+                else:
+                    l.append((v, 0x50, k, 1))
+            places[name] = l
+        stale = alloc(1)
+        put(real(stale), b'\xee' * CL)
+        places[0x1000] += [(0, 0x60, 7, 1), (stale, 0x40, 9, 1)]
+        places[0x1000].sort(key=lambda x: x[2])
+        return b''.join(blocks)[: 14 * CL + 77], places
+
     def exts(data, pieces, hole=False):
         n = (len(data) + CL - 1) // CL
         out = []
@@ -159,7 +191,7 @@ def build(path, CL, old, refs):
             rf.append(row(struct.pack('<Q', ex[i][2]), b))
         return node(rf, 1, 3)
 
-    def record(kind, data, ordinal, links=1, target=None, pieces=1, hole=False):
+    def record(kind, data, ordinal, links=1, target=None, pieces=1, hole=False, places=None, wrong=0, packed=False):
         attr = 0x20
         n = len(data)
         if target:
@@ -172,8 +204,18 @@ def build(path, CL, old, refs):
         if kind == 'in':
             v = struct.pack('<IIIIQQQQQHH', 0, 0x30 + n, 12, 0x30, 0, (n + 7) // 8 * 8, n, n, 0, 2, 0) + data
             at.append((struct.pack('<QIHH', len(v), 0x80000001, 0x80, 0), v))
+        elif places:
+            for name in sorted(places):
+                size = n if name == 0x1000 else 12 * CL
+                v = bytearray(0x88)
+                struct.pack_into('<I', v, 0, 0x88)
+                struct.pack_into('<QQ', v, 0x38, size, size)
+                v = bytes(v) + extnode(places[name])
+                at.append((struct.pack('<QIHHQ8xQ', len(v), 0x80000002, 0x80, 0xE, name, 0), v))
+            # What the versions have in common, which is not one of them.
+            at.append((struct.pack('<QIHHQ8xQ', 0x90, 0x80000002, 0x80, 0xE, 8, 0), struct.pack('<QQ', 0x88, 0x1003).ljust(0x90, b'\0')))
         else:
-            ex = exts(data, pieces, hole)
+            ex = [((6 << shift) + 3, 0x50, 0, (n + CL - 1) // CL)] if packed else exts(data, pieces, hole)
             size = n + (10 * CL if hole else 0)
             v = bytearray(0x88)
             struct.pack_into('<I', v, 0, 0x88)
@@ -191,7 +233,8 @@ def build(path, CL, old, refs):
         size = n + (10 * CL if hole else 0)
         b = struct.pack('<IHHIIIHHQQ', nodeat, 40, 0, 0, 0x1E0, 0x1E0, 2, 0, 0, len(at)) + si
         b = bytearray(b.ljust(nodeat, b'\0') + nd)
-        struct.pack_into('<Q', b, 0x58, size)
+        # Next to a name, the size is only a copy, which may be an old one.
+        struct.pack_into('<Q', b, 0x58, size + wrong)
         return bytes(b)
 
     objs = {}
@@ -237,9 +280,14 @@ def build(path, CL, old, refs):
         'dur': ('ex', B(70001), {'split': True}),
         'vide': (small, b'', {}),
         'été': (small, b'accents', {}),
+        'comprimé': ('ex', B(3 * CL), {'packed': True}),
+        'taille1': ('ex', B(20001), {'wrong': 5000}),
+        'taille2': ('ex', B(20002), {'wrong': -7000, 'split': True}),
         'dossier': {'sous': {'%04d' % i: (small, b'fichier %d' % i, {}) for i in range(700)}, 'x': ('ex', B(12345), {'pieces': 2})},
     }
-    ref = {}
+    if not old:
+        data, places = versions()
+        root['versions'] = ('ex', data, {'places': places})
     folder(root, 0x600)
     objs[0x500] = tree([(struct.pack('<Q', 0x510), 'Essai ReFS'.encode('utf-16le'))], 0x500)
     rows = [(struct.pack('<QQ', 0, k), (struct.pack('<IIIIIIII', 2, 0, 0x18, 0x30, 80, 0, 0, 0) + v)) for k, v in objs.items()]
@@ -248,9 +296,9 @@ def build(path, CL, old, refs):
     crow = [
         (
             struct.pack('<QQ', i, 1 << 32),
-            struct.pack('<QQIIII', i, 1 << 32, 1, 0, CPC, 0).ljust(0x4C, b'\0')
+            struct.pack('<QQIIII', i, 1 << 32, 1, 0x2 if i == 6 else 0, CPC, 0).ljust(0x4C, b'\0')
             + struct.pack('<I', 1)
-            + b'\0' * (64 if P == 4 else 128)
+            + b'\0' * (64 if P == 4 and not sha else 128)
             + struct.pack('<QQ', p * CPC, CPC),
         )
         for i, p in phys.items()
@@ -265,7 +313,7 @@ def build(path, CL, old, refs):
         bm.append((struct.pack('<QQ', s, CPC), struct.pack('<QQHHBBH', s, CPC, 1, 1, 0x18, 2, 0) + bytes(m)))
     al = tree(bm, 0x21)
     # the pages of the allocator itself are not marked: enough for a trial
-    rs = 104 if old else 48
+    rs = 104 if old else 80 if sha else 48
 
     def selfsum(b, o, n, lcn):
         b = bytearray(b)
@@ -323,7 +371,7 @@ def build(path, CL, old, refs):
         for n, x in d.items():
             if isinstance(x, dict):
                 walk(x, p + n + '/')
-            elif n != 'lien':
+            elif n not in ('lien', 'comprimé'):
                 data = x[1]
                 if n == 'trou':
                     data = b'\0' * (10 * CL) + data
@@ -332,7 +380,13 @@ def build(path, CL, old, refs):
     walk(root, '/')
 
 
-for n, c, o in (('refs4k', 4096, False), ('refs64k', 65536, False), ('refs34', 4096, True)):
+for n, c, o, h in (
+    ('refs4k', 4096, False, False),
+    ('refs64k', 65536, False, False),
+    ('refs34', 4096, True, False),
+    ('refssha', 4096, False, True),
+    ('refssha64k', 65536, False, True),
+):
     r = []
-    build('%s/%s.img' % (sys.argv[1], n), c, o, r)
+    build('%s/%s.img' % (sys.argv[1], n), c, o, r, h)
     open('%s/%s.md5' % (sys.argv[1], n), 'w').write(''.join('%s  %s\n' % x for x in sorted(r, key=lambda x: x[1])))

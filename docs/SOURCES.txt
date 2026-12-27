@@ -64,7 +64,9 @@ test/     gen.py fabrique de petites images de disque SCO au contenu fictif
           FormatTest.java écrit chaque format de sortie pour plusieurs tailles de disque ;
           les images se contrôlent ensuite avec qemu-img, gzip et ewfverify
           anciens_systemes.py fabrique des volumes HPFS (vide), BeFS, QNX4 et QNX6
-          gen_refs.py fabrique des volumes ReFS 3 d'après la documentation du format
+          gen_refs.py fabrique des volumes ReFS 3.4 et 3.14 d'après la documentation du
+          format, avec un fichier qui a deux instantanés, des tailles périmées à côté des
+          noms et une zone compressée, que le programme doit refuser
           disques_multiples.sh crée dans une machine Linux des RAID md, groupes LVM, volumes
           Btrfs et réserves ZFS sur plusieurs disques, avec l'empreinte de leurs fichiers
 docs/     ces notes et les captures du README
@@ -260,7 +262,7 @@ Descriptions de formats et projets qui ont servi de référence (aucun code n'en
     RAID, LVM, Btrfs       sources et documentation du noyau Linux, essais avec mdadm et LVM
     ZFS                    « ZFS On-Disk Specification » et OpenZFS
     ReFS                   documentation de libfsrefs (Joachim Metz) et ReFS Forensics
-                           Reference (projet forefst, xbpt.gitlab.io/forefst)
+                           Reference (projet forefst, github.com/xbqt/forefst)
     HPFS, BeFS, QNX4, QNX6 pilotes du noyau Linux, qui ont relu ou rempli les volumes d'essai
 
 Images de test :

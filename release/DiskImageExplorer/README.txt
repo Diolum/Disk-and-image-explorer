@@ -152,9 +152,12 @@ File systems, read:    HTFS, EAFS, AFS, S51K (SCO), FAT12/16/32, ext2/3/4, NTFS,
 File systems, edited:  FAT12, FAT16, FAT32, ext2, ext3, ext4.
 Encrypted volumes:     BitLocker, LUKS 1 and 2, APFS (password or key).
 Recognized, not read:  Linux swap, ReFS 1, EROFS, NILFS2.
-(1) The ReFS reader was written from the documentation of the format and has not been
-    tried on a real volume yet. Every page is checked against its checksum: when they
-    disagree, the volume is refused rather than misread.
+(1) The ReFS reader was written from the documentation of the format. It was checked on
+    volumes built for the test and on a few records of a real Windows 11 volume published
+    with that documentation, but not yet on a whole volume made by Windows. Every page is
+    checked against its checksum: when they disagree, the volume is refused rather than
+    misread. A file that has snapshots is read in its present state; the contents of the
+    snapshots are not offered.
 NTFS files compressed by Windows are read, including "Compact OS" ones.
 
 

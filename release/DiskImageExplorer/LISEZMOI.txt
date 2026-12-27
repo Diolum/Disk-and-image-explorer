@@ -305,9 +305,12 @@ ISO 9660, Joliet, Rock Ridge     oui      non
 UDF 1.02 à 2.60                  oui      non
 Piste audio de CD                oui      non (lue comme un fichier WAV)
 
-(1) La lecture de ReFS a été écrite d'après la documentation du format et n'a pas encore
-    été essayée sur un vrai volume. Chaque page lue est vérifiée par sa somme de
-    contrôle : en cas de désaccord, le volume est refusé plutôt que lu de travers.
+(1) La lecture de ReFS a été écrite d'après la documentation du format. Elle a été vérifiée
+    sur des volumes fabriqués pour le test et sur quelques enregistrements d'un vrai volume
+    de Windows 11, publiés avec cette documentation, mais pas encore sur un volume entier
+    créé par Windows. Chaque page lue est vérifiée par sa somme de contrôle : en cas de
+    désaccord, le volume est refusé plutôt que lu de travers. Un fichier qui a des
+    instantanés est lu dans son état actuel ; le contenu des instantanés n'est pas proposé.
 
 Volumes chiffrés lus avec leur mot de passe ou leur clé : BitLocker, APFS, LUKS
 (voir plus bas).

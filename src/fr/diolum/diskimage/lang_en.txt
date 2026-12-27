@@ -4853,9 +4853,6 @@
 "seulement sur le premier"
 "only on the first"
 
-"lecture écrite d'après la documentation du format, à confirmer sur un vrai volume"
-"reader written from the documentation of the format, to be confirmed on a real volume"
-
 ", va être entièrement effacé. Continuer ?"
 ", is about to be entirely erased. Continue?"
 
@@ -6025,3 +6022,6 @@
 
 "Disque membre de "
 "Disk that is a member of "
+
+"lecture à confirmer sur un volume entier créé par Windows"
+"reading still to be confirmed on a whole volume made by Windows"
