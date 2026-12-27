@@ -38,7 +38,9 @@ L'outil n'est pas parfait, mais il fait des choses que des logiciels vendus quel
 
 ## Lancer le programme
 
-Le programme prêt à l'emploi est dans [release/DiskImageExplorer](release/DiskImageExplorer), et son archive dans [release/DiskImageExplorer_V1.0.zip](release/DiskImageExplorer_V1.0.zip) : `Lancer.bat` sous Windows, `Lancer.command` sous macOS, ou sur tous les systèmes :
+Le programme prêt à l'emploi est dans l'archive [release/DiskImageExplorer_V1.0.zip](release/DiskImageExplorer_V1.0.zip), à décompresser. Le dossier [release/DiskImageExplorer](release/DiskImageExplorer) contient les mêmes fichiers, mais sous macOS `Lancer.command` ne s'ouvre d'un double clic que s'il vient de l'archive.
+
+Pour le lancer : `Lancer.bat` sous Windows, `Lancer.command` sous macOS, ou sur tous les systèmes :
 
 ```
 java -jar DiskImageExplorer.jar
@@ -78,7 +80,7 @@ Le dossier [images_de_test](images_de_test) contient de petits volumes pour essa
 Il faut un JDK 8 ou plus récent, et rien d'autre.
 
 ```
-./build.sh        (macOS, Linux)
+sh build.sh       (macOS, Linux)
 build.bat         (Windows)
 ```
 

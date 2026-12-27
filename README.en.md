@@ -38,7 +38,9 @@ The tool is not perfect, but it does things that software sold for a few dozen e
 
 ## Running the program
 
-The ready-to-run program is in [release/DiskImageExplorer](release/DiskImageExplorer), and its archive is [release/DiskImageExplorer_V1.0.zip](release/DiskImageExplorer_V1.0.zip): `Lancer.bat` on Windows, `Lancer.command` on macOS, or on any system:
+The ready-to-run program is in the archive [release/DiskImageExplorer_V1.0.zip](release/DiskImageExplorer_V1.0.zip), to be unpacked. The [release/DiskImageExplorer](release/DiskImageExplorer) folder holds the same files, but on macOS `Lancer.command` only opens with a double click when it comes from the archive.
+
+To start it: `Lancer.bat` on Windows, `Lancer.command` on macOS, or on any system:
 
 ```
 java -jar DiskImageExplorer.jar
@@ -78,7 +80,7 @@ The [images_de_test](images_de_test) folder holds small volumes to try each feat
 A JDK 8 or later is all that is needed.
 
 ```
-./build.sh        (macOS, Linux)
+sh build.sh       (macOS, Linux)
 build.bat         (Windows)
 ```
 

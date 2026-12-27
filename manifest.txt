@@ -1,0 +1,3 @@
+Main-Class: fr.diolum.diskimage.Main
+Implementation-Title: DiskImage Explorer
+Implementation-Version: 1.0

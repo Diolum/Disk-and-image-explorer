@@ -1,10 +1,13 @@
 IMAGES D'ESSAI POUR DISKIMAGE EXPLORER
 ======================================
 
-De petits volumes, de 0,4 à 96 Mo, pour essayer DiskImage Explorer sans disque réel.
+De petits volumes, de 0,4 à 19 Mo, pour essayer DiskImage Explorer sans disque réel.
 Sauf indication contraire, chaque volume contient les mêmes quinze fichiers d'exemple
 (photos, PDF, documents, musique, vidéo, archive) : un fichier à la racine et trois
 dossiers, documents, images et medias. Ces fichiers ont été fabriqués pour l'essai.
+
+Les images en .img.gz sont compressées. Elles s'ouvrent telles quelles : il n'y a rien à
+décompresser avant.
 
 
 bitlocker/     volumes BitLocker de 6 Mo (NTFS, 15 fichiers)
@@ -31,12 +34,12 @@ bitlocker/     volumes BitLocker de 6 Mo (NTFS, 15 fichiers)
       Chiffrement AES-CBC 256 bits avec diffuseur, celui de Windows Vista et 7.
       Les autres volumes sont en AES-XTS 128 bits. Mot de passe : password12!@
 
-  disque_gpt_bitlocker.img
+  disque_gpt_bitlocker.img.gz
       Disque GPT de 12 Mo : FAT12, BitLocker (mot de passe password12!@), ext4.
       45 fichiers une fois la partition déverrouillée. Dans Créer image, la
       partition déverrouillée est proposée déchiffrée.
 
-  disque_gpt_bitlocker_table_effacee.img
+  disque_gpt_bitlocker_table_effacee.img.gz
       Le même disque, MBR et tables GPT effacés. Récupérer, puis Rechercher des
       partitions perdues, retrouve les trois partitions ; la partition BitLocker
       se déverrouille ensuite comme les autres.
@@ -61,15 +64,15 @@ apfs_chiffre/     volume APFS chiffré de 4 Mo
 partitions_perdues/     disque GPT de 13 Mo : FAT12, NTFS, ext4, exFAT
 -----------------------------------------------------------------------
 
-  disque.img
+  disque.img.gz
       Le disque intact : quatre partitions, 60 fichiers.
 
-  table_effacee.img
+  table_effacee.img.gz
       MBR et tables GPT effacés : le disque s'ouvre vide. Récupérer, puis
       Rechercher des partitions perdues (recherche rapide), retrouve les quatre
       partitions.
 
-  amorces_detruites.img
+  amorces_detruites.img.gz
       En plus, le début des partitions NTFS et exFAT est effacé. Elles sont
       retrouvées grâce à la copie de secours de leur secteur d'amorce, ce que
       la liste des résultats signale.
@@ -80,8 +83,9 @@ fichiers_effaces/
 
   fat_fichiers_effaces.img
       FAT12 de 4 Mo : trois fichiers présents, douze supprimés. Récupérer, puis
-      Rechercher des fichiers effacés, retrouve les douze, identiques aux
-      originaux. Leurs noms sont perdus : ils sont rangés par type.
+      Rechercher des fichiers effacés, retrouve les douze avec leur nom, identiques
+      aux originaux. FAT efface la première lettre des noms courts : le programme la
+      remplace par un _ quand elle est perdue (_ilm.mp4 pour film.mp4).
 
   donnees_brutes.bin
       2 Mo de données sans système de fichiers : la même recherche y retrouve
@@ -118,41 +122,67 @@ formats/     le même disque MBR de 5 Mo (FAT12 et ext4, 30 fichiers)
   cd.iso         image de CD ISO 9660 (15 fichiers)
 
 
-reparation/     disques abîmés exprès, pour « Réparer le disque »
----------------------------------------------------------------
+plusieurs_disques/     RAID et réserve ZFS
+------------------------------------------
 
-  disque_corrompu_test.img
-      Disque GPT de 48 Mo, deux partitions ext4 (DATA et LINUX), dont le secteur 0
-      et les deux tables GPT sont effacés, et 16 secteurs de données de DATA mis à
-      zéro : le disque s'ouvre vide. Récupérer, puis Rechercher des partitions
-      perdues, retrouve les deux partitions ; « Réparer le disque » propose ensuite
-      d'écrire une nouvelle table de partitions (dans l'image ou dans une nouvelle
-      image).
+  raid5_disque1.img, raid5_disque2.img, raid5_disque3.img
+      Les trois disques de 6 Mo d'un RAID 5 Linux (ext4, 15 fichiers). Ouvrir l'un
+      d'eux : les deux autres sont trouvés dans le dossier, et la partition raid5
+      apparaît. En déplaçant un des fichiers ailleurs, le RAID se lit encore.
 
-  disque_raw_test.img
-      Disque MBR de 96 Mo : NTFS, exFAT, FAT32 et HFS+ (Mac OS étendu journalisé),
-      dont le secteur d'amorce (l'en-tête du volume pour HFS+) est effacé. Windows
-      afficherait ces partitions en RAW. Le programme les lit dès l'ouverture par la
-      copie de secours de leur amorce, et « Réparer le disque » propose de remettre
-      chaque amorce en place.
+  zfs_raidz.img.gz
+      Un disque de 200 Mo, compressé, dont les trois partitions forment une réserve
+      ZFS (RAID-Z1) : jeux de données essai (15 fichiers) et essai/photos (5 fichiers).
+
+
+image_chiffree/     disque virtuel QCOW2 chiffré (LUKS)
+-------------------------------------------------------
+
+  disque_chiffre.qcow2
+      Mot de passe : motdepasse
+      Demandé à l'ouverture. Même contenu que le dossier formats.
+
+
+anciens_systemes/     volumes OS/2, BeOS et QNX
+-----------------------------------------------
+
+  hpfs.img       HPFS (OS/2), rempli par le noyau Linux, 13 fichiers
+  befs.img       BeFS (BeOS, Haiku), 15 fichiers
+  qnx4.img       QNX4, 15 fichiers et ceux du système de fichiers (.bitmap...)
+  qnx6.img       QNX6 (Power-Safe), 15 fichiers
+      BeFS, QNX4 et QNX6 sont fabriqués par test/anciens_systemes.py des sources.
+
+
+fichiers_abimes/     pour « Contrôler les fichiers »
+----------------------------------------------------
+
+  photos_et_documents.img
+      FAT12 de 4 Mo : huit fichiers sains dans intacts, sept fichiers coupés, vidés ou
+      touchés dans abimes. Menu Outils, Contrôler les fichiers : 5 intacts, 3 à
+      structure correcte (MP3, MP4 et PDF n'ont pas de somme de contrôle), 7 abîmés.
 
 
 En ligne de commande
 --------------------
 
-  java -jar DiskImageExplorer.jar info bitlocker/disque_gpt_bitlocker.img
+  java -jar DiskImageExplorer.jar info bitlocker/disque_gpt_bitlocker.img.gz
   java -jar DiskImageExplorer.jar ls bitlocker/bitlocker_mot_de_passe.img volume --mot-de-passe 'password12!@'
   java -jar DiskImageExplorer.jar verifier bitlocker/bitlocker_fichier_bek.img --cle-bek bitlocker/cle_de_demarrage.BEK
-  java -jar DiskImageExplorer.jar partitions partitions_perdues/amorces_detruites.img
+  java -jar DiskImageExplorer.jar partitions partitions_perdues/amorces_detruites.img.gz
   java -jar DiskImageExplorer.jar recuperer fichiers_effaces/fat_fichiers_effaces.img dossier_de_sortie
-  java -jar DiskImageExplorer.jar reparer reparation/disque_raw_test.img
+  java -jar DiskImageExplorer.jar info plusieurs_disques/raid5_disque1.img
+  java -jar DiskImageExplorer.jar info image_chiffree/disque_chiffre.qcow2 --mot-de-passe motdepasse
+  java -jar DiskImageExplorer.jar controler fichiers_abimes/photos_et_documents.img
+  java -jar DiskImageExplorer.jar comparer partitions_perdues/disque.img.gz formats/disque.vmdk
+  java -jar DiskImageExplorer.jar chercher fichiers_abimes/photos_et_documents.img photo --brut
 
 
 Origine et licence
 ------------------
 
-Ces images sont fabriquées par le script test/images_de_test.sh des sources, et
-celles du dossier reparation par test/images_reparation.sh.
+Ces images sont fabriquées par le script test/images_de_test.sh des sources, sauf celles
+de plusieurs_disques, image_chiffree, anciens_systemes et fichiers_abimes, faites avec
+mdadm, OpenZFS, QEMU et les scripts des sources.
 
 Les informations BitLocker des volumes du dossier bitlocker, le fichier
 cle_de_demarrage.BEK et le volume apfs_chiffre.bin viennent des jeux d'essai des
@@ -165,15 +195,16 @@ licences. Les mots de passe et les clés indiqués ici sont ceux de ces jeux d'e
 In English
 ----------
 
-Small volumes (0.4 to 96 MB) to try DiskImage Explorer without a real disk. Each
-one holds the same fifteen sample files unless stated otherwise.
+Small volumes (0.4 to 19 MB) to try DiskImage Explorer without a real disk. Each
+one holds the same fifteen sample files unless stated otherwise. The .img.gz images
+are compressed and open as they are.
 
   bitlocker/            6 MB BitLocker volumes. Password: password12!@
                         Recovery key (bitlocker_cle_de_recuperation.img):
                         284867-596541-514998-422114-660297-261613-215424-199408
                         Key file (bitlocker_fichier_bek.img): cle_de_demarrage.BEK
                         bitlocker_suspendu.img opens without asking anything.
-                        disque_gpt_bitlocker.img: GPT disk with FAT12, BitLocker
+                        disque_gpt_bitlocker.img.gz: GPT disk with FAT12, BitLocker
                         and ext4; the "table_effacee" copy has its partition
                         tables erased (Recover, Search for lost partitions).
   apfs_chiffre/         encrypted APFS volume. Password: password
@@ -184,12 +215,11 @@ one holds the same fifteen sample files unless stated otherwise.
   sco/                  SCO OpenServer disks with made-up contents.
   formats/              the same small disk as VMDK, VDI, VHD, VHDX and QCOW2,
                         and a CD image.
-  reparation/           disks damaged on purpose, for "Repair the disk":
-                        disque_corrompu_test.img, GPT disk with both tables and
-                        sector 0 erased (Recover, Search for lost partitions, then
-                        Repair the disk); disque_raw_test.img, NTFS, exFAT, FAT32
-                        and HFS+ partitions with a destroyed boot sector, shown as
-                        RAW by Windows, read through their backup copies.
+  plusieurs_disques/    the three disks of a Linux RAID 5 (open any of them: the
+                        others are found in the folder), and a ZFS pool.
+  image_chiffree/       an encrypted QCOW2 disk. Password: motdepasse
+  anciens_systemes/     OS/2 (HPFS), BeOS (BeFS) and QNX volumes.
+  fichiers_abimes/      intact and damaged files, for Tools, "Check the files".
 
 The BitLocker volumes are built for testing from the key material of the
 dissect.fve test images; Windows does not create volumes this small. The BitLocker

@@ -131,5 +131,8 @@ python3 "$HERE/gen.py" "$T" >/dev/null
 cp "$T/demo_sco.img" "$OUT/sco/sco_disque.img"
 cp "$T/demo_sco_grande_reserve.img" "$OUT/sco/sco_zone_reservee_5_cylindres.img"
 cp "$T/demo_eafs_seul.img" "$OUT/sco/sco_division_eafs.img"
+
+# ---- Les disques GPT sont compressés ; le programme les ouvre tels quels
+gzip -9nf "$P/disque.img" "$P/table_effacee.img" "$P/amorces_detruites.img" "$G" "$B/disque_gpt_bitlocker_table_effacee.img"
 rm -rf "$T"
 du -sh "$OUT"
