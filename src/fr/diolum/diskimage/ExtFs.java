@@ -25,10 +25,12 @@ public final class ExtFs extends FileSystem {
             INCOMPAT_64BIT = 0x80, INCOMPAT_FLEX_BG = 0x200, INCOMPAT_INLINE_DATA = 0x8000;
     private static final int FL_ENCRYPT = 0x800, FL_EXTENTS = 0x80000, FL_INLINE = 0x10000000;
 
-    private final DiskImage img;
-    private final long base, blocksCount, inodesCount, wtime;
+    final DiskImage img;
+    final long base, blocksCount, inodesCount;
+    private final long wtime;
     private long freeBlocks;
-    private final int bs, inodeSize, inodesPerGroup, blocksPerGroup, firstDataBlock, descSize, incompat, roCompat,
+    final int bs, inodeSize, inodesPerGroup;
+    private final int blocksPerGroup, firstDataBlock, descSize, incompat, roCompat,
             compat, fsState, firstMetaBg;
     private final String volumeName;
     /** A copy of the superblock, kept up to date as changes are made. */
@@ -39,9 +41,21 @@ public final class ExtFs extends FileSystem {
         long num, size, uid, gid, mtime, blocks, fileAcl;
         int mode, nlink, flags;
         byte[] block = new byte[60];
+        /** Small contents that go on after the first 60 bytes, in an extended attribute of the inode; null when there are none. */
+        byte[] more;
+        long generation, dtime;
+        /** For a deleted file: gives its index blocks as they were before it was deleted. */
+        IndexSource index;
 
         int kind() { return mode & 0xF000; }
     }
+
+    /** Where the index blocks of a file come from, when it is not the disk as it is now. */
+    interface IndexSource {
+        byte[] block(long number) throws IOException;
+    }
+
+    private byte[] index(Inode i, long number) throws IOException { return i.index != null ? i.index.block(number) : img.read(block(number, 0), bs); }
 
     private ExtFs(DiskImage img, long base, byte[] s) throws IOException {
         this.img = img;
@@ -88,6 +102,8 @@ public final class ExtFs extends FileSystem {
 
     @Override String uuid() { return uuid(sb, 104); }
 
+    @Override List<Deleted.Item> deleted(Extractor.Monitor m) throws IOException { return new ExtDeleted(this, m).search(); }
+
     @Override long length() { return blocksCount * bs; }
 
     @Override boolean parallel() { return true; }
@@ -119,7 +135,7 @@ public final class ExtFs extends FileSystem {
 
     // ---------------------------------------------------------------- inodes
 
-    private long block(long b, int off) { return base + b * bs + off; }
+    long block(long b, int off) { return base + b * bs + off; }
 
     /** With sparse_super, only groups 0, 1 and the powers of 3, 5 and 7 keep a copy of the superblock. */
     private boolean hasSuper(long g) {
@@ -145,11 +161,28 @@ public final class ExtFs extends FileSystem {
     Inode inode(long n) throws IOException {
         if (n < 1 || n > inodesCount) throw new IOException(Lang.t("numéro d'inode invalide (") + n + ")");
         long g = (n - 1) / inodesPerGroup, idx = (n - 1) % inodesPerGroup;
+        return inode(n, img.read(block(inodeTable(g), 0) + idx * inodeSize, inodeSize));
+    }
+
+    /** First block of the inode table of a group. */
+    long inodeTable(long g) throws IOException {
         byte[] d = img.read(descriptorPos(g), descSize);
-        long table = Bin.u32(d, 8) | (descSize >= 64 ? Bin.u32(d, 0x28) << 32 : 0);
-        byte[] r = img.read(block(table, 0) + idx * inodeSize, 128);
+        return Bin.u32(d, 8) | (descSize >= 64 ? Bin.u32(d, 0x28) << 32 : 0);
+    }
+
+    long groupCount() { return (inodesCount + inodesPerGroup - 1) / inodesPerGroup; }
+
+    /** Number of the inode that holds the journal, 0 when there is none on this disk. */
+    long journalInode() { return (compat & 4) != 0 && Bin.u32(sb, 228) == 0 ? Bin.u32(sb, 224) : 0; }
+
+    boolean needsRecovery() { return (incompat & INCOMPAT_RECOVER) != 0; }
+
+    /** Reads an inode from its bytes. */
+    Inode inode(long n, byte[] r) {
         Inode i = new Inode();
         i.num = n;
+        i.dtime = Bin.u32(r, 20);
+        i.generation = Bin.u32(r, 100);
         i.mode = Bin.u16(r, 0);
         i.uid = Bin.u16(r, 2) | (long) Bin.u16(r, 120) << 16;
         i.size = Bin.u32(r, 4) | Bin.u32(r, 108) << 32;
@@ -160,13 +193,26 @@ public final class ExtFs extends FileSystem {
         i.flags = (int) Bin.u32(r, 32);
         i.fileAcl = Bin.u32(r, 104) | (long) Bin.u16(r, 118) << 32;
         System.arraycopy(r, 40, i.block, 0, 60);
+        if ((i.flags & FL_INLINE) != 0 && r.length > 132) i.more = inline(r);
         return i;
+    }
+
+    /** The end of small contents: the "system.data" attribute among those kept in the inode, after its fixed part. */
+    private static byte[] inline(byte[] r) {
+        int first = 128 + Bin.u16(r, 128) + 4;
+        if (first + 16 > r.length || Bin.u32(r, first - 4) != 0xEA020000L) return null;
+        for (int e = first; e + 16 <= r.length && Bin.u32(r, e) != 0; e += 16 + (Bin.u8(r, e) + 3 & ~3)) {
+            int n = Bin.u8(r, e), size = (int) Bin.u32(r, e + 8), at = first + Bin.u16(r, e + 2);
+            if (Bin.u8(r, e + 1) == 7 && n == 4 && e + 20 <= r.length && Bin.latin1(r, e + 16, 4).equals("data"))
+                return size < 0 || at + size > r.length ? null : Arrays.copyOfRange(r, at, at + size);
+        }
+        return null;
     }
 
     // ---------------------------------------------------------------- contents
 
     /** A run of consecutive blocks: logical block, physical block (0 = empty), count. */
-    private static final class Extent {
+    static final class Extent {
         final long logical, physical, count;
 
         Extent(long logical, long physical, long count) {
@@ -176,7 +222,7 @@ public final class ExtFs extends FileSystem {
         }
     }
 
-    private void extentTree(byte[] b, int off, int depth, List<Extent> out) throws IOException {
+    private void extentTree(Inode ino, byte[] b, int off, int depth, List<Extent> out) throws IOException {
         if (Bin.u16(b, off) != 0xF30A) throw new IOException(Lang.t("arbre d'extents endommagé"));
         int entries = Bin.u16(b, off + 2), d = Bin.u16(b, off + 6);
         if (depth > 8 || d > 5) throw new IOException(Lang.t("arbre d'extents trop profond"));
@@ -193,12 +239,12 @@ public final class ExtFs extends FileSystem {
             } else {
                 long leaf = Bin.u32(b, e + 4) | (long) Bin.u16(b, e + 8) << 32;
                 if (leaf >= blocksCount) throw new IOException(Lang.t("bloc d'index hors limites"));
-                extentTree(img.read(block(leaf, 0), bs), 0, depth + 1, out);
+                extentTree(ino, index(ino, leaf), 0, depth + 1, out);
             }
         }
     }
 
-    private void indirect(long blk, int level, long[] logical, long limit, List<Extent> out) throws IOException {
+    private void indirect(Inode ino, long blk, int level, long[] logical, long limit, List<Extent> out) throws IOException {
         long span = 1;
         for (int i = 0; i < level; i++) span *= bs / 4;
         if (blk == 0) {
@@ -206,30 +252,30 @@ public final class ExtFs extends FileSystem {
             return;
         }
         if (blk >= blocksCount) throw new IOException(Lang.t("bloc d'index hors limites"));
-        byte[] b = img.read(block(blk, 0), bs);
+        byte[] b = index(ino, blk);
         for (int i = 0; i < bs / 4 && logical[0] < limit; i++) {
             long p = Bin.u32(b, 4 * i);
             if (level == 1) {
                 if (p != 0) out.add(new Extent(logical[0], p, 1));
                 logical[0]++;
             } else {
-                indirect(p, level - 1, logical, limit, out);
+                indirect(ino, p, level - 1, logical, limit, out);
             }
         }
     }
 
-    private List<Extent> extents(Inode ino) throws IOException {
+    List<Extent> extents(Inode ino) throws IOException {
         List<Extent> l = new ArrayList<Extent>();
         long blocks = (ino.size + bs - 1) / bs;
         if ((ino.flags & FL_EXTENTS) != 0) {
-            extentTree(ino.block, 0, 0, l);
+            extentTree(ino, ino.block, 0, 0, l);
         } else {
             for (int i = 0; i < 12 && i < blocks; i++) {
                 long p = Bin.u32(ino.block, 4 * i);
                 if (p != 0) l.add(new Extent(i, p, 1));
             }
             long[] logical = { 12 };
-            for (int lvl = 1; lvl <= 3 && logical[0] < blocks; lvl++) indirect(Bin.u32(ino.block, 48 + 4 * (lvl - 1)), lvl, logical, blocks, l);
+            for (int lvl = 1; lvl <= 3 && logical[0] < blocks; lvl++) indirect(ino, Bin.u32(ino.block, 48 + 4 * (lvl - 1)), lvl, logical, blocks, l);
         }
         Collections.sort(l, new Comparator<Extent>() {
             @Override public int compare(Extent a, Extent b) { return Long.compare(a.logical, b.logical); }
@@ -248,14 +294,16 @@ public final class ExtFs extends FileSystem {
         return m;
     }
 
-    private void copyInode(Inode ino, OutputStream out, long max) throws IOException {
+    void copyInode(Inode ino, OutputStream out, long max) throws IOException {
         long total = Math.min(ino.size, max);
         if (total <= 0) return;
         if ((ino.flags & FL_ENCRYPT) != 0) throw new IOException(Lang.t("fichier chiffré (fscrypt), contenu illisible"));
         if ((ino.flags & FL_INLINE) != 0) {
             // A small file stored in the inode itself (the bytes past 60 are in an extended attribute).
-            if (total > 60) throw new IOException(Lang.t("fichier « inline » de plus de 60 octets, non pris en charge"));
-            out.write(ino.block, 0, (int) total);
+            int first = (int) Math.min(60, total);
+            if (total > first + (ino.more == null ? 0 : ino.more.length)) throw new IOException(Lang.t("contenu gardé dans l'inode, incomplet"));
+            out.write(ino.block, 0, first);
+            if (total > first) out.write(ino.more, 0, (int) (total - first));
             return;
         }
         byte[] buf = buffer(total);
@@ -295,7 +343,7 @@ public final class ExtFs extends FileSystem {
         return pos;
     }
 
-    private byte[] content(Inode ino, long max) throws IOException {
+    byte[] content(Inode ino, long max) throws IOException {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         copyInode(ino, b, max);
         return b.toByteArray();
@@ -305,7 +353,7 @@ public final class ExtFs extends FileSystem {
     private String linkTarget(Inode ino) throws IOException {
         int n = (int) Math.min(ino.size, 4096);
         long dataBlocks = ino.blocks - (ino.fileAcl != 0 ? bs / 512 : 0);
-        if ((ino.flags & FL_INLINE) != 0 || ((ino.flags & FL_EXTENTS) == 0 && n < 60 && dataBlocks == 0))
+        if ((ino.flags & FL_INLINE) != 0 && n <= 60 || ((ino.flags & FL_EXTENTS) == 0 && n < 60 && dataBlocks == 0))
             return new String(ino.block, 0, Math.min(n, 60), StandardCharsets.UTF_8);
         return new String(content(ino, n), StandardCharsets.UTF_8);
     }
@@ -348,14 +396,17 @@ public final class ExtFs extends FileSystem {
         byte[] d;
         int start = 0;
         if ((di.flags & FL_INLINE) != 0) {
-            d = di.block;
+            // The entries that do not fit in there go on in the attribute, as in a second block.
+            d = di.more == null ? di.block : Arrays.copyOf(di.block, 60 + di.more.length);
+            if (di.more != null) System.arraycopy(di.more, 0, d, 60, di.more.length);
             start = 4;   // the first 4 bytes give the parent directory
         } else {
             d = content(di, 256L << 20);
         }
         List<Entry> l = new ArrayList<Entry>();
-        int chunk = (di.flags & FL_INLINE) != 0 ? d.length : bs;
-        for (int b = 0; b < d.length; b += chunk) {
+        boolean small = (di.flags & FL_INLINE) != 0;
+        for (int b = 0, chunk; b < d.length; b += chunk) {
+            chunk = !small ? bs : b == 0 ? 60 : d.length;
             int p = b == 0 ? start : b, end = Math.min(d.length, b + chunk);
             while (p + 8 <= end) {
                 long ino = Bin.u32(d, p);
@@ -656,19 +707,6 @@ public final class ExtFs extends FileSystem {
         img.write(inodePos(n), r, 0, inodeSize);
     }
 
-    private Inode parse(long n, byte[] r) {
-        Inode i = new Inode();
-        i.num = n;
-        i.mode = Bin.u16(r, 0);
-        i.size = Bin.u32(r, 4) | Bin.u32(r, 108) << 32;
-        i.nlink = Bin.u16(r, 26);
-        i.blocks = Bin.u32(r, 28);
-        i.flags = (int) Bin.u32(r, 32);
-        i.fileAcl = Bin.u32(r, 104) | (long) Bin.u16(r, 118) << 32;
-        System.arraycopy(r, 40, i.block, 0, 60);
-        return i;
-    }
-
     private long allocInode(long goal, boolean dir) throws IOException {
         long ng = groups();
         for (long k = 0; k < ng; k++) {
@@ -789,7 +827,7 @@ public final class ExtFs extends FileSystem {
         }
         long[] logical = { 12 };
         long limit = 12 + (long) (bs / 4) + (long) (bs / 4) * (bs / 4) + (long) (bs / 4) * (bs / 4) * (bs / 4);
-        for (int lvl = 1; lvl <= 3; lvl++) indirect(Bin.u32(ino.block, 48 + 4 * (lvl - 1)), lvl, logical, limit, l);
+        for (int lvl = 1; lvl <= 3; lvl++) indirect(ino, Bin.u32(ino.block, 48 + 4 * (lvl - 1)), lvl, logical, limit, l);
         return l;
     }
 
@@ -817,7 +855,7 @@ public final class ExtFs extends FileSystem {
      * The old service blocks are freed, the new ones reserved. Updates i_blocks.
      */
     private void remap(long inum, byte[] r, List<Long> data) throws IOException {
-        Inode old = parse(inum, r);
+        Inode old = inode(inum, r);
         List<Long> oldMeta = new ArrayList<Long>();
         metaBlocks(old, oldMeta);
         if (!oldMeta.isEmpty()) freeBlocks(oldMeta);
@@ -952,7 +990,7 @@ public final class ExtFs extends FileSystem {
     }
 
     private List<DirEnt> readDir(long inum, byte[] r) throws IOException {
-        Inode di = parse(inum, r);
+        Inode di = inode(inum, r);
         if ((di.flags & FL_INLINE) != 0) throw new IOException(Lang.t("dossier « inline » : modification non prise en charge"));
         if ((di.flags & FL_ENCRYPT) != 0) throw new IOException(Lang.t("dossier chiffré : modification impossible"));
         if ((di.flags & FL_HUGE) != 0) throw new IOException(Lang.t("dossier non modifiable (huge_file)"));
@@ -998,7 +1036,7 @@ public final class ExtFs extends FileSystem {
             pos += len;
         }
         put16(cur, lastRec + 4, room - lastRec);
-        Inode di = parse(inum, r);
+        Inode di = inode(inum, r);
         List<Long> phys = dataBlocks(di);
         boolean contiguous = true;
         List<Extent> ex = extentsAll(di);
@@ -1139,13 +1177,13 @@ public final class ExtFs extends FileSystem {
     /** Frees an inode and its blocks, or removes a link if it has several. A directory's contents are deleted first. */
     private void release(long inum) throws IOException {
         byte[] r = rawInode(inum);
-        Inode ino = parse(inum, r);
+        Inode ino = inode(inum, r);
         boolean dir = ino.kind() == 0x4000;
         if (dir) {
             List<DirEnt> ents = readDir(inum, r);
             for (int k = 2; k < ents.size(); k++) release(ents.get(k).ino);
             r = rawInode(inum);
-            ino = parse(inum, r);
+            ino = inode(inum, r);
         } else if (ino.nlink > 1) {
             put16(r, 26, ino.nlink - 1);
             put32(r, 12, System.currentTimeMillis() / 1000);

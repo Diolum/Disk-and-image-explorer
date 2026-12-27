@@ -30,8 +30,8 @@ final class MoreDisks {
         if (name.isEmpty()) return null;
         File p = new File(name);
         if (!p.isAbsolute() || !p.isFile()) {
-            File dir = f.getAbsoluteFile().getParentFile(), q = new File(dir, name);
-            p = q.isFile() ? q : new File(dir, p.getName());
+            File dir = f.getAbsoluteFile().getParentFile(), q = Input.file(dir, name);
+            p = q.isFile() ? q : Input.file(dir, p.getName());
         }
         return VirtualDisks.openParent(p, depth);
     }
@@ -87,7 +87,7 @@ final class MoreDisks {
                 size = Bin.be64(h, 24);
                 bits = h[32];
                 int l2bits = h[33];
-                if (Bin.be32(h, 36) != 0) throw new IOException(Lang.t("image QCOW chiffrée, non prise en charge"));
+                if (Bin.be32(h, 36) != 0) cipher = VolumeCipher.linuxCbc(java.util.Arrays.copyOf(Secret.ask(Lang.t("Image QCOW")), 16), 512, 1, true, null);
                 if (bits < 9 || bits > 16 || l2bits < 6 || l2bits > 13 || size <= 0) throw new IOException(Lang.t("en-tête QCOW invalide"));
                 blockSize = 1 << bits;
                 perTable = 1 << l2bits;

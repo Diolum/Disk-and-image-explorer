@@ -2,7 +2,6 @@ package fr.diolum.diskimage;
 
 import java.io.BufferedInputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -36,26 +35,30 @@ final class Unpack {
             ".hds", ".ima", ".dsk", ".wic", ".ext4", ".simg", ".image", ".asif" };
 
     /** Opens a compressed image, or returns null if the file is not one. */
-    static DiskImage probe(File f) throws IOException {
+    /** How a file is compressed, from its first bytes; null when it is not. */
+    static String kind(File f) throws IOException {
         byte[] h = new byte[8];
-        RandomAccessFile r = new RandomAccessFile(f, "r");
+        Input r = Input.open(f);
         try {
             if (r.length() < 18) return null;
             r.readFully(h);
         } finally {
             r.close();
         }
-        String kind = null;
-        if (h[0] == 0x1F && h[1] == (byte) 0x8B && h[2] == 8) kind = "gzip";
-        else if (h[0] == 'B' && h[1] == 'Z' && h[2] == 'h' && h[3] >= '1' && h[3] <= '9' && h[4] == 0x31 && h[5] == 0x41) kind = "bzip2";
-        else if (h[0] == (byte) 0xFD && h[1] == '7' && h[2] == 'z' && h[3] == 'X' && h[4] == 'Z' && h[5] == 0) kind = "XZ";
-        else if (Bin.i32(h, 0) == 0xFD2FB528) kind = "Zstandard";
-        else if (h[0] == 'P' && h[1] == 'K' && h[2] == 3 && h[3] == 4) kind = "ZIP";
+        if (h[0] == 0x1F && h[1] == (byte) 0x8B && h[2] == 8) return "gzip";
+        if (h[0] == 'B' && h[1] == 'Z' && h[2] == 'h' && h[3] >= '1' && h[3] <= '9' && h[4] == 0x31 && h[5] == 0x41) return "bzip2";
+        if (h[0] == (byte) 0xFD && h[1] == '7' && h[2] == 'z' && h[3] == 'X' && h[4] == 'Z' && h[5] == 0) return "XZ";
+        if (Bin.i32(h, 0) == 0xFD2FB528) return "Zstandard";
+        return h[0] == 'P' && h[1] == 'K' && h[2] == 3 && h[3] == 4 ? "ZIP" : null;
+    }
+
+    static DiskImage probe(File f) throws IOException {
+        String kind = kind(f);
         if (kind == null) return null;
         if (!kind.equals("ZIP")) return unpack(f, null, kind);
         ZipFile z;
         try {
-            z = new ZipFile(f);
+            z = new ZipFile(f instanceof Inner ? ((Inner) f).copy() : f);
         } catch (IOException e) {
             return null;
         }
@@ -88,7 +91,7 @@ final class Unpack {
         Sparse out = null;
         try {
             final long[] read = { 0 };
-            InputStream raw = new FilterInputStream(entry == null ? new FileInputStream(f) : null) {
+            InputStream raw = new FilterInputStream(entry == null ? Input.stream(f) : null) {
                 @Override public int read() throws IOException {
                     int c = super.read();
                     if (c >= 0) read[0]++;
@@ -104,7 +107,7 @@ final class Unpack {
             InputStream in = null;
             long size = total;
             if (entry != null) {
-                z = new ZipFile(f);
+                z = new ZipFile(f instanceof Inner ? ((Inner) f).copy() : f);
                 ZipEntry x = z.getEntry(entry);
                 size = x.getSize();
                 in = z.getInputStream(x);

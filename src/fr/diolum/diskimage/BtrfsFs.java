@@ -18,7 +18,7 @@ final class BtrfsFs extends FileSystem {
     private final DiskImage img;
     private final long base;
     private final int nodeSize, sectorSize;
-    private final long devid, totalBytes, bytesUsed, generation;
+    private final long totalBytes, bytesUsed, generation;
     private final String label;
     /** Chunks: logical start, length, physical position. */
     private final List<long[]> chunks = new ArrayList<long[]>();
@@ -48,14 +48,20 @@ final class BtrfsFs extends FileSystem {
         long root = Bin.u64(s, 80), chunkRoot = Bin.u64(s, 88);
         totalBytes = Bin.u64(s, 112);
         bytesUsed = Bin.u64(s, 120);
-        if (Bin.u64(s, 136) > 1) {
-            // multiple disks: only the data present on this one can be read
-        }
+        devid0(Bin.u64(s, 201), img, base);
+        if (Bin.u64(s, 136) > 1 && img.pool != null)
+            for (int i = 1; i < img.pool.count(); i++) {
+                DiskImage d = img.pool.disk(i);
+                for (long[] r : Groups.regions(d)) {
+                    if (r[1] < 0x11000) continue;
+                    byte[] o = d.read(r[0] + 0x10000, 4096);
+                    if (Bin.latin1(o, 64, 8).equals("_BHRfS_M") && Bin.latin1(o, 32, 16).equals(Bin.latin1(s, 32, 16))) devid0(Bin.u64(o, 201), d, r[0]);
+                }
+            }
         sectorSize = (int) Bin.u32(s, 144);
         nodeSize = (int) Bin.u32(s, 148);
         int sysSize = (int) Bin.u32(s, 160);
         rootLevel = Bin.u8(s, 198);
-        devid = Bin.u64(s, 201);
         label = Schemes.cstr(s, 299, 256);
         int p = 811;
         while (p < 811 + sysSize) {
@@ -67,29 +73,77 @@ final class BtrfsFs extends FileSystem {
         rootTree = root;
     }
 
+    /** The disks of the volume that are there, by number. */
+    private final java.util.Map<Long, Object[]> devices = new java.util.HashMap<Long, Object[]>();
+
+    private void devid0(long id, DiskImage d, long start) { if (!devices.containsKey(id)) devices.put(id, new Object[] { d, start }); }
+
     /** Adds a chunk described at p; returns the size of the item. */
     private int addChunk(byte[] b, int p, long logical) {
         long length = Bin.u64(b, p);
         int stripes = Bin.u16(b, p + 44);
-        long phys = -1;
-        for (int k = 0; k < stripes; k++) {
-            long dev = Bin.u64(b, p + 48 + 32 * k), off = Bin.u64(b, p + 56 + 32 * k);
-            if (dev == devid || phys < 0) {
-                phys = off;
-                if (dev == devid) break;
-            }
-        }
         for (long[] c : chunks) if (c[0] == logical) return 48 + 32 * stripes;
-        chunks.add(new long[] { logical, length, phys });
+        // Logical start, length, kind of replication, stripe length, sub-stripes, then the pieces: disk and position.
+        long[] c = new long[5 + 2 * stripes];
+        c[0] = logical;
+        c[1] = length;
+        c[2] = Bin.u64(b, p + 24) >> 3 & 0xFF;
+        c[3] = Bin.u64(b, p + 16);
+        c[4] = Math.max(1, Bin.u16(b, p + 46));
+        for (int k = 0; k < stripes; k++) {
+            c[5 + 2 * k] = Bin.u64(b, p + 48 + 32 * k);
+            c[6 + 2 * k] = Bin.u64(b, p + 56 + 32 * k);
+        }
+        chunks.add(c);
         return 48 + 32 * stripes;
     }
 
-    private long phys(long logical) throws IOException {
-        for (long[] c : chunks) if (logical >= c[0] && logical < c[0] + c[1]) return base + c[2] + (logical - c[0]);
-        throw new IOException(Lang.t("adresse Btrfs hors des morceaux connus"));
+    private static final int RAID0 = 1, RAID10 = 8, RAID5 = 16, RAID6 = 32;
+
+    /** Reads one piece of a chunk; false when its disk is missing or refuses. */
+    private boolean piece(long[] c, int k, long at, byte[] b, int off, int n) {
+        Object[] d = devices.get(c[5 + 2 * k]);
+        if (d == null) return false;
+        try {
+            ((DiskImage) d[0]).read((Long) d[1] + c[6 + 2 * k] + at, b, off, n);
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
     }
 
-    private byte[] node(long logical) throws IOException { return img.read(phys(logical), nodeSize); }
+    /** Reads inside a chunk, whatever the way it is spread over the disks; returns the number of bytes read, n at most. */
+    private int chunk(long[] c, long in, byte[] b, int off, int n) throws IOException {
+        int count = (c.length - 5) / 2, kind = (int) c[2];
+        if ((kind & (RAID0 | RAID10 | RAID5 | RAID6)) == 0) {
+            // One place, or several identical copies.
+            for (int k = 0; k < count; k++) if (piece(c, k, in, b, off, n)) return n;
+        } else {
+            long stripe = in / c[3], inside = in % c[3];
+            n = (int) Math.min(n, c[3] - inside);
+            if ((kind & (RAID5 | RAID6)) == 0) {
+                int sub = (kind & RAID10) != 0 ? (int) c[4] : 1, columns = count / sub;
+                for (int s = 0; s < sub; s++) if (piece(c, (int) (stripe % columns) * sub + s, stripe / columns * c[3] + inside, b, off, n)) return n;
+            } else {
+                int data = count - ((kind & RAID6) != 0 ? 2 : 1), want = (int) (stripe % data);
+                long line = stripe / data, at = line * c[3] + inside;
+                int turn = (int) (line % count);
+                if (piece(c, (want + turn) % count, at, b, off, n)) return n;
+                List<byte[]> all = new ArrayList<byte[]>();
+                List<Integer> powers = new ArrayList<Integer>();
+                for (int k = 0; k < count; k++) {
+                    byte[] x = new byte[n];
+                    all.add(k != want && piece(c, (k + turn) % count, at, x, 0, n) ? x : null);
+                    if (k < data) powers.add(k);
+                }
+                System.arraycopy(Raid.solve(all.subList(0, data), powers, all.get(data), (kind & RAID6) != 0 ? all.get(data + 1) : null, want), 0, b, off, n);
+                return n;
+            }
+        }
+        throw new IOException(Lang.t("cette partie du volume Btrfs est sur un disque absent"));
+    }
+
+    private byte[] node(long logical) throws IOException { return readLogical(logical, nodeSize); }
 
     private void readChunkTree(long logical, int depth) throws IOException {
         if (depth > 8) return;
@@ -313,9 +367,7 @@ final class BtrfsFs extends FileSystem {
             long[] c = null;
             for (long[] x : chunks) if (p >= x[0] && p < x[0] + x[1]) c = x;
             if (c == null) throw new IOException(Lang.t("adresse Btrfs hors des morceaux connus"));
-            int n = (int) Math.min(len - done, c[0] + c[1] - p);
-            img.read(base + c[2] + (p - c[0]), b, done, n);
-            done += n;
+            done += chunk(c, p - c[0], b, done, (int) Math.min(len - done, c[0] + c[1] - p));
         }
         return b;
     }

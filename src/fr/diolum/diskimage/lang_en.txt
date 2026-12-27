@@ -424,9 +424,6 @@
 "Volume physique LVM2"
 "LVM2 physical volume"
 
-"Membre de RAID Linux : "
-"Linux RAID member: "
-
 "Image de CD ou de DVD ("
 "CD or DVD image ("
 
@@ -640,12 +637,6 @@
 "LVM (non pris en charge)"
 "LVM (not supported)"
 
-"ReFS (non pris en charge)"
-"ReFS (not supported)"
-
-"ZFS (non pris en charge)"
-"ZFS (not supported)"
-
 "VMFS : "
 "VMFS: "
 
@@ -771,9 +762,6 @@
 
 "fichier chiffré (fscrypt), contenu illisible"
 "encrypted file (fscrypt), contents unreadable"
-
-"fichier « inline » de plus de 60 octets, non pris en charge"
-"“inline” file larger than 60 bytes, not supported"
 
 "adresse de bloc hors limites"
 "block address out of range"
@@ -1744,9 +1732,6 @@
 "  QCOW2 (QEMU), HDS (Parallels), instantanés compris, et image brute d'un disque,\n"
 "  QCOW2 (QEMU), HDS (Parallels), snapshots included, and raw image of a disk,\n"
 
-"  d'une partition ou d'un système de fichiers.\n"
-"  a partition or a file system.\n"
-
 "  Images de CD et DVD : ISO, Nero (.nrg), BIN/CUE, image brute de CD.\n"
 "  CD and DVD images: ISO, Nero (.nrg), BIN/CUE, raw CD image.\n"
 
@@ -1879,20 +1864,8 @@
 "  Copie le disque ou l'image ouverte, en entier ou une seule partition, dans un fichier\n"
 "  Copies the disk or the open image, in full or a single partition, to a VMDK,\n"
 
-"  VMDK, VHD, VDI (les zones vides ne sont pas stockées) ou IMG (image brute).\n"
-"  VHD or VDI file (empty areas are not stored) or an IMG file (raw image).\n"
-
 "  L'image est relue pour vérification. Un secteur illisible est remplacé par des zéros\n"
 "  The image is read back for verification. An unreadable sector is replaced by zeros\n"
-
-"  et signalé. Pour réécrire sur un disque une image VMDK, VHD ou VDI, la convertir\n"
-"  and reported. To write a VMDK, VHD or VDI image back to a disk, convert it\n"
-
-"  d'abord en IMG.\n\n"
-"  to IMG first.\n\n"
-
-"Sans le mode édition, l'image n'est jamais modifiée. Un disque de l'ordinateur ne l'est jamais."
-"Without edit mode, the image is never modified. A disk of the computer never is."
 
 "arbre B HFS endommagé"
 "damaged HFS B-tree"
@@ -2062,9 +2035,6 @@
 "volume chiffré"
 "encrypted volume"
 
-"image DMG chiffrée (mot de passe) : non prise en charge"
-"encrypted DMG image (password): not supported"
-
 "DMG : liste des blocs absente"
 "DMG: block list missing"
 
@@ -2091,9 +2061,6 @@
 
 " (image disque Apple .sparsebundle, "
 " (Apple .sparsebundle disk image, "
-
-"format inconnu : donner un fichier .vmdk, .vhd, .vdi ou .img, ou l'option --format"
-"unknown format: give a .vmdk, .vhd, .vdi or .img file, or the --format option"
 
 "la destination est la source"
 "the destination is the source"
@@ -2208,9 +2175,6 @@
 
 "                                                             autres commandes (ls, extraire, image...)"
 "                                                             other commands (ls, extract, image...)"
-
-"  java -jar DiskImageExplorer.jar image source destination [--partition nom] [--format vmdk|vhd|vdi|img]"
-"  java -jar DiskImageExplorer.jar image source destination [--partition name] [--format vmdk|vhd|vdi|img]"
 
 "                           [--sans-espace-libre] [--sans-verification]"
 "                           [--no-free-space] [--no-verify]"
@@ -2443,9 +2407,6 @@
 "les disques de l'ordinateur ne sont pas modifiés ; « Enregistrer sous une nouvelle image » reste possible"
 "the disks of the computer are not modified; “Save as a new image” remains possible"
 
-"\" with prompt \"DiskImage Explorer a besoin du mot de passe d'un administrateur pour lire les disques de l'ordinateur.\""
-"\" with prompt \"DiskImage Explorer needs an administrator password to read the disks of the computer.\""
-
 "pkexec est absent : lancez le programme avec sudo"
 "pkexec is missing: run the program with sudo"
 
@@ -2505,18 +2466,6 @@
 
 "écriture hors du volume logique"
 "write outside the logical volume"
-
-"RAID 1 Linux"
-"Linux RAID 1"
-
-"RAID Linux niveau "
-"Linux RAID level "
-
-" (membre seul, non lisible)"
-" (single member, not readable)"
-
-"RAID 1 Linux (0.90)"
-"Linux RAID 1 (0.90)"
 
 "adresse de bloc hors limites ("
 "block address out of range ("
@@ -2769,9 +2718,6 @@
 
 " (VHDX, disque de "
 " (VHDX, disk of "
-
-"image QCOW2 chiffrée, non prise en charge"
-"encrypted QCOW2 image, not supported"
 
 "en-tête QCOW2 invalide"
 "invalid QCOW2 header"
@@ -4004,9 +3950,6 @@
 " : chiffrée ("
 ": encrypted ("
 
-"                                                             fichiers effacés : avec leur nom (NTFS, FAT, exFAT),"
-"                                                             deleted files: with their names (NTFS, FAT, exFAT),"
-
 "Décompression de "
 "Unpacking "
 
@@ -4304,9 +4247,6 @@
 "Windows 95, 98 ou Me"
 "Windows 95, 98 or Me"
 
-"n'a pas été réutilisée. Sur NTFS, FAT et exFAT, ceux dont la description existe encore reviennent avec leur nom et "
-"has not been reused. On NTFS, FAT and exFAT, those whose description still exists come back with their name and "
-
 "DIAGNOSTIC"
 "DIAGNOSTIC"
 
@@ -4399,9 +4339,6 @@
 
 "cette partition n'est pas lisible"
 "this partition is not readable"
-
-"image QCOW chiffrée, non prise en charge"
-"encrypted QCOW image, not supported"
 
 " fichiers effacés retrouvés avec leur nom, dont "
 " deleted files found with their names, including "
@@ -4528,9 +4465,6 @@
 
 "  Créer image : une partition BitLocker ou LUKS déverrouillée est copiée déchiffrée ; une\n"
 "  Create image: an unlocked BitLocker or LUKS partition is copied decrypted; a\n"
-
-"  Sur NTFS, FAT et exFAT, les fichiers encore décrits par le système de fichiers\n"
-"  On NTFS, FAT and exFAT, the files still described by the file system come back with\n"
 
 "  reviennent avec leur nom, leur dossier et leur date. La recherche parcourt ensuite\n"
 "  their name, folder and date. The search then goes through the free areas of the\n"
@@ -4690,3 +4624,1404 @@
 
 "Aucune partition lisible à monter. Un volume chiffré doit d'abord être déverrouillé."
 "No readable partition to mount. An encrypted volume must be unlocked first."
+
+"somme de contrôle fausse à "
+"wrong checksum at "
+
+" et les suivants, ou choisir un autre nom"
+" and the next ones, or choose another name"
+
+" blocs de son à la suite ; ce format n'a pas de somme de contrôle"
+" sound blocks in a row; this format has no checksum"
+
+"  Écrire cette image sur un disque : EFFACE le disque choisi, après confirmation.\n\n"
+"  Write this image to a disk: ERASES the chosen disk, after confirmation.\n\n"
+
+"doublons.csv"
+"duplicates.csv"
+
+"Montage de "
+"Mounting "
+
+"Position"
+"Position"
+
+"Noms :"
+"Names:"
+
+"Terminé"
+"Done"
+
+" intacts, "
+" intact, "
+
+"Il manque des disques :"
+"Some disks are missing:"
+
+"  --avec IMAGE, ajouté à une commande et répété pour chaque disque :"
+"  --with IMAGE, added to a command and repeated for each disk:"
+
+"Arrêter et quitter"
+"Stop and quit"
+
+"image incomplète"
+"incomplete picture"
+
+"Image VDI"
+"VDI image"
+
+" fichiers sur "
+" files out of "
+
+"                                                             fichiers ajoutés, supprimés, modifiés ou déplacés"
+"                                                             files added, deleted, changed or moved"
+
+"le fichier de suivi "
+"the progress file "
+
+"dans n'importe quel ordre :"
+"in any order:"
+
+"Image à comparer"
+"Image to compare"
+
+"trop de disques illisibles à cet endroit du RAID"
+"too many unreadable disks at this place of the RAID"
+
+" chiffrée : son mot de passe est nécessaire pour la lire."
+" is encrypted: its password is needed to read it."
+
+"bloc ZFS illisible : disque absent ou données abîmées"
+"unreadable ZFS block: missing disk or damaged data"
+
+"Le texte est cherché dans tous les codages courants, et dans les documents Office et les archives ZIP."
+"The text is searched for in all common encodings, and inside Office documents and ZIP archives."
+
+" (disque ouvert)"
+" (open disk)"
+
+" déplacés ou renommés"
+" moved or renamed"
+
+" : il manque un de ses disques"
+": one of its disks is missing"
+
+"Garder d'abord une image du contenu actuel de ce disque"
+"First keep an image of what this disk now contains"
+
+"description des disques dynamiques illisible"
+"unreadable description of the dynamic disks"
+
+" versions précédentes ajoutées à la liste de gauche."
+" previous versions added to the list on the left."
+
+"Aucun disque externe trouvé : branchez-en un, puis rouvrez cette fenêtre."
+"No external disk found: connect one, then open this window again."
+
+"Dernière vérification : <b>"
+"Last check: <b>"
+
+"Chaque photo est décodée, chaque archive et chaque PDF décompressés, chaque somme de contrôle recalculée."
+"Every photo is decoded, every archive and PDF decompressed, every checksum computed again."
+
+"Les fichiers de la partition "
+"The files of partition "
+
+"Un disque est en cours de copie ou d'écriture. Quitter l'arrête : une copie de disque en mauvais état pourra être reprise, une écriture devra être recommencée."
+"A disk is being copied or written. Quitting stops this: the copy of a failing disk can be resumed, but writing will have to start over."
+
+"Lire ensemble"
+"Read together"
+
+"cette image DMG s'ouvre avec un certificat, pas avec un mot de passe : non pris en charge"
+"this DMG image is opened with a certificate, not with a password: not supported"
+
+"Le programme lui-même est lancé depuis ce disque : il ne peut pas le démonter."
+"The program itself was started from this disk: it cannot unmount it."
+
+"                                                             fichiers intacts et fichiers abîmés (photos, PDF,"
+"                                                             intact files and damaged files (photos, PDF,"
+
+" groupe de fichiers identiques, "
+" group of identical files, "
+
+"TOUT CE QUE CONTIENT CE DISQUE SERA EFFACÉ, sans retour possible."
+"EVERYTHING ON THIS DISK WILL BE ERASED, with no way back."
+
+"Cette image serait effacée avec le disque : choisissez un autre endroit."
+"This image would be erased with the disk: choose another place."
+
+"                                                             disque avec --brut (fichiers effacés compris)"
+"                                                             disk with --raw (deleted files included)"
+
+"Ajouter un disque..."
+"Add a disk..."
+
+"Dossier où copier les fichiers"
+"Folder to copy the files to"
+
+"Premier"
+"First"
+
+"  Copier un disque en mauvais état : les parties saines d'abord, avec reprise.\n"
+"  Copy a failing disk: healthy areas first, and the copy can be resumed.\n"
+
+"  java -jar DiskImageExplorer.jar versions image               versions précédentes gardées par Windows (points de"
+"  java -jar DiskImageExplorer.jar versions image               previous versions kept by Windows (restore"
+
+"Respecter les majuscules"
+"Match case"
+
+"                                                             les autres disques d'un RAID, d'un groupe LVM, d'un volume"
+"                                                             the other disks of a RAID, of an LVM group, of a Btrfs"
+
+" lus"
+" read"
+
+" Mot de passe :"
+" Password:"
+
+"                                                             documents Office, archives, vidéos...)"
+"                                                             Office documents, archives, videos...)"
+
+" et ses sous-dossiers"
+" and its subfolders"
+
+"table ZFS illisible"
+"unreadable ZFS table"
+
+"Versions précédentes de Windows"
+"Windows previous versions"
+
+"Versions précédentes"
+"Previous versions"
+
+"Extrait"
+"Excerpt"
+
+"le disque ne redonne pas ce qui y a été écrit, à partir de "
+"the disk does not give back what was written to it, from "
+
+"version précédente du volume, "
+"previous version of the volume, "
+
+"format inconnu : donner un fichier .vmdk, .vhd, .vdi, .qcow2, .vhdx, .img, .img.gz, .E01 ou .001, ou l'option --format"
+"unknown format: give a .vmdk, .vhd, .vdi, .qcow2, .vhdx, .img, .img.gz, .E01 or .001 file, or the --format option"
+
+"EnCase E01 : compressée, avec sommes de contrôle, lue par les outils d'analyse"
+"EnCase E01: compressed, with checksums, read by forensic tools"
+
+" : mot de passe refusé."
+": wrong password."
+
+"L'image est plus petite que le disque : le reste de la place sera inutilisé, mais les partitions pourront être agrandies."
+"The image is smaller than the disk: the rest of the space will be unused, but the partitions can be enlarged."
+
+"Disque dynamique Windows : "
+"Windows dynamic disk: "
+
+" blocs décompressés sans erreur"
+" blocks decompressed without error"
+
+"la fin du fichier manque : "
+"the end of the file is missing: "
+
+"Cette image contient un volume chiffré : il sera comparé tel quel, sans être déverrouillé."
+"This image contains an encrypted volume: it will be compared as is, without being unlocked."
+
+"  Place occupée : les plus gros dossiers et fichiers, et les fichiers en double.\n"
+"  Space used: the biggest folders and files, and duplicate files.\n"
+
+"Écrire une image sur un disque (EFFACE TOUT CE QU'IL CONTIENT) :"
+"Write an image to a disk (ERASES EVERYTHING ON IT):"
+
+"abîmé"
+"damaged"
+
+"C'est le disque ouvert : une image ne s'écrit pas sur elle-même."
+"This is the open disk: an image cannot be written onto itself."
+
+"1_intacts"
+"1_intact"
+
+"  Versions précédentes de Windows : le disque tel qu'il était à ses points de restauration.\n"
+"  Windows previous versions: the disk as it was at its restore points.\n"
+
+"Réserve"
+"Pool"
+
+"seulement sur le premier"
+"only on the first"
+
+"lecture écrite d'après la documentation du format, à confirmer sur un vrai volume"
+"reader written from the documentation of the format, to be confirmed on a real volume"
+
+", va être entièrement effacé. Continuer ?"
+", is about to be entirely erased. Continue?"
+
+"Écriture sur "
+"Writing to "
+
+"  java -jar DiskImageExplorer.jar demonter disque              démonte les partitions d'un disque de l'ordinateur"
+"  java -jar DiskImageExplorer.jar unmount disk                 unmounts the partitions of a disk of the computer"
+
+"un bloc dépasse la fin du fichier"
+"a block goes past the end of the file"
+
+"fichier de suivi illisible : "
+"unreadable progress file: "
+
+", image décodée en entier"
+", picture fully decoded"
+
+"devenu "
+"now "
+
+"la fin de l'image manque"
+"the end of the picture is missing"
+
+"index et contenu présents ; ce format n'a pas de somme de contrôle"
+"index and contents present; this format has no checksum"
+
+" disques ouverts ensemble"
+" disks opened together"
+
+"premier"
+"first"
+
+"refusé, à reprendre"
+"refused, to be tried again"
+
+"Second :"
+"Second:"
+
+"dossier inconnu"
+"unknown folder"
+
+"Disque à copier :"
+"Disk to copy:"
+
+"L'image à écrire est rangée sur ce disque : la copier ailleurs d'abord."
+"The image to write is stored on this disk: copy it elsewhere first."
+
+"Les versions précédentes n'existent que sur les volumes NTFS de Windows, et ce disque n'en a pas."
+"Previous versions only exist on the NTFS volumes of Windows, and this disk has none."
+
+"Passage 1 : ce qui se lit bien"
+"Pass 1: what reads well"
+
+"Toutes les partitions"
+"All partitions"
+
+"Une image rangée dans une autre se désigne par image::partition:/chemin/de/l_image."
+"An image stored inside another one is written image::partition:/path/of/the_image."
+
+"Un disque branché à cet ordinateur"
+"A disk connected to this computer"
+
+"illisible"
+"unreadable"
+
+"différent"
+"different"
+
+"le disque ne répond plus du tout. Le débrancher, le laisser refroidir, le rebrancher, puis reprendre la copie : ce qui est fait est gardé."
+"the disk no longer responds at all. Unplug it, let it cool down, plug it in again, then resume the copy: what is done is kept."
+
+"Image brute compressée IMG.GZ : la plus petite, à décompresser avant usage"
+"Compressed raw image IMG.GZ: the smallest, to be decompressed before use"
+
+"structure correcte ; ce programme n'a pas de somme de contrôle"
+"correct structure; this program has no checksum"
+
+"Ajouter des images..."
+"Add images..."
+
+"table des secteurs et sommaire corrects ; ce format n'a pas de somme de contrôle"
+"sector table and directory correct; this format has no checksum"
+
+"début et table des matières justes ; le contenu n'est pas décompressé"
+"beginning and table of contents correct; the contents are not decompressed"
+
+"sommaire du document abîmé"
+"damaged document directory"
+
+"Les images des autres disques n'ont pas été trouvées dans le même dossier."
+"The images of the other disks were not found in the same folder."
+
+"Nouvel essai "
+"Retry "
+
+" volumes physiques"
+" physical volumes"
+
+"Chercher les fichiers en double"
+"Find duplicate files"
+
+" Relancez le programme en tant qu'administrateur."
+" Restart the program as an administrator."
+
+"Copie les éléments choisis, pris sur le second disque quand ils y sont"
+"Copies the selected items, taken from the second disk when they are on it"
+
+"contenu du fichier ReFS introuvable"
+"contents of the ReFS file not found"
+
+"intact"
+"intact"
+
+"Rien à chercher : le texte est vide."
+"Nothing to search for: the text is empty."
+
+"Enregistré : "
+"Saved: "
+
+"Où;Nombre;Position;Extrait"
+"Where;Count;Position;Excerpt"
+
+"la taille du disque est inconnue"
+"the size of the disk is unknown"
+
+"réservée (Solaris, ZFS)"
+"reserved (Solaris, ZFS)"
+
+"non vérifiable"
+"cannot be checked"
+
+" comparée à "
+" compared with "
+
+"en-tête LUKS illisible"
+"unreadable LUKS header"
+
+"Second"
+"Second"
+
+"Premier : "
+"First: "
+
+"il manque un des disques de ce volume"
+"one of the disks of this volume is missing"
+
+"Image à créer ou à reprendre :"
+"Image to create or resume:"
+
+", sommes de contrôle justes"
+", checksums correct"
+
+"Passage 3 : le reste"
+"Pass 3: the rest"
+
+"  Contrôler les fichiers : sépare les fichiers intacts des fichiers abîmés.\n"
+"  Check the files: tells intact files from damaged ones.\n"
+
+" a été fait pour un disque d'une autre taille ("
+" was made for a disk of another size ("
+
+"la suite d'une ancienne image est au même endroit : supprimer "
+"the rest of an older image is in the same place: delete "
+
+"Toutes les différences"
+"All differences"
+
+" : la fin manque"
+": the end is missing"
+
+"somme de contrôle fausse dans le bloc "
+"wrong checksum in block "
+
+"Écrire cette image sur un disque..."
+"Write this image to a disk..."
+
+"version de chiffrement DMG inconnue"
+"unknown DMG encryption version"
+
+"la fin de la base manque"
+"the end of the database is missing"
+
+" à structure correcte, "
+" with a correct structure, "
+
+"Relire le disque après l'écriture"
+"Read the disk back after writing"
+
+"format non reconnu"
+"format not recognized"
+
+"aucun son reconnu"
+"no sound recognized"
+
+"Indiquer les autres disques..."
+"Choose the other disks..."
+
+"disque trop grand pour ce format"
+"disk too large for this format"
+
+"Essais supplémentaires sur les secteurs qui résistent :"
+"Extra tries on the sectors that resist:"
+
+"Écrire une image sur un disque"
+"Write an image to a disk"
+
+"                                                             copie d'un disque en mauvais état, les parties saines"
+"                                                             copy of a failing disk, healthy areas first; the same"
+
+"Ce disque est trop petit : "
+"This disk is too small: "
+
+"La copie peut être arrêtée et reprise : son avancement est noté à côté de l'image. Le disque n'est jamais modifié."
+"The copy can be stopped and resumed: its progress is noted next to the image. The disk is never modified."
+
+"Le disque brut, fichiers effacés compris"
+"The raw disk, deleted files included"
+
+"image illisible"
+"unreadable picture"
+
+"jeu de données ZFS chiffré, non pris en charge"
+"encrypted ZFS dataset, not supported"
+
+"  java -jar DiskImageExplorer.jar sauver disque copie.img [--essais 3]"
+"  java -jar DiskImageExplorer.jar rescue disk copy.img [--retries 3]"
+
+"en-tête incohérent"
+"inconsistent header"
+
+"Choisir..."
+"Choose..."
+
+"structure correcte"
+"correct structure"
+
+"Cet élément n'existe que sur le second disque : il peut être extrait."
+"This item only exists on the second disk: it can be extracted."
+
+"un RAID reconstitué est en lecture seule"
+"a rebuilt RAID is read-only"
+
+"hors partition"
+"outside the partitions"
+
+"Lire les fichiers de même taille et de même date pour vérifier leur contenu"
+"Read files of the same size and date to check their contents"
+
+"  Comparer avec une autre image : fichiers ajoutés, supprimés, modifiés ou déplacés.\n"
+"  Compare with another image: files added, deleted, changed or moved.\n"
+
+"partition entière, "
+"whole partition, "
+
+" octets à partir de "
+" bytes from "
+
+"Choisir"
+"Choose"
+
+"aucun état lisible"
+"no readable state"
+
+" résultat"
+" result"
+
+"                                                             Btrfs ou ZFS ; sans lui, ils sont cherchés dans le dossier"
+"                                                             or ZFS volume; without it, they are looked for in the folder"
+
+"contenu abîmé"
+"damaged contents"
+
+"Démontage de "
+"Unmounting "
+
+"Image QCOW2"
+"QCOW2 image"
+
+" du début"
+" from the start"
+
+"Arrêtée. Pour la reprendre plus tard, choisir le même disque et la même image."
+"Stopped. To resume it later, choose the same disk and the same image."
+
+"Image chiffrée"
+"Encrypted image"
+
+" groupes de disques sur "
+" groups of disks out of "
+
+"Image brute en morceaux de 4 Go (.001, .002...) : pour une clé en FAT32"
+"Raw image in 4 GB pieces (.001, .002...): for a FAT32 USB stick"
+
+"n'a pas été réutilisée. Sur NTFS, FAT, exFAT, ext3 et ext4, ceux dont la description existe encore reviennent avec leur nom et "
+"has not been reused. On NTFS, FAT, exFAT, ext3 and ext4, those whose description still exists come back with their name and "
+
+"QNX6 (Power-Safe)"
+"QNX6 (Power-Safe)"
+
+"volume ZFS "
+"ZFS volume "
+
+"les images et le son manquent"
+"pictures and sound are missing"
+
+"disques dynamiques Windows "
+"Windows dynamic disks "
+
+"recherche.csv"
+"search.csv"
+
+"Assembler plusieurs disques"
+"Combine several disks"
+
+"Passage 2 : ce qui a été sauté, en partant de la fin"
+"Pass 2: what was skipped, starting from the end"
+
+" du début de la partition"
+" from the start of the partition"
+
+"Résultat;Partition;Chemin;Taille;Détail"
+"Result;Partition;Path;Size;Detail"
+
+"Le disque choisi n'est plus là, ou un autre a pris sa place : rien n'a été écrit."
+"The chosen disk is gone, or another one took its place: nothing was written."
+
+"données compressées ZFS abîmées"
+"damaged compressed ZFS data"
+
+"Chemin"
+"Path"
+
+"  demandé à l'ouverture.\n"
+"  when it is opened.\n"
+
+" non vérifiables"
+" that cannot be checked"
+
+"Octets en hexadécimal"
+"Bytes in hexadecimal"
+
+"                                                             d'abord ; la même commande reprend une copie arrêtée"
+"                                                             command resumes a copy that was stopped"
+
+"superbloc introuvable"
+"superblock not found"
+
+"Taille;Partition;Chemin"
+"Size;Partition;Path"
+
+"  Un double clic sur une image de disque rangée dans le disque ouvert l'ouvre à son tour.\n"
+"  Double-clicking a disk image stored inside the open disk opens it in turn.\n"
+
+"à lire secteur par secteur"
+"to be read sector by sector"
+
+"Fichiers en double"
+"Duplicate files"
+
+" différents, "
+" different, "
+
+"à lire"
+"to be read"
+
+"Aucun fichier de plus de 1 Ko n'est en double."
+"No file over 1 KB has a duplicate."
+
+"chiffrement VirtualBox inconnu : "
+"unknown VirtualBox encryption: "
+
+"Tous les résultats"
+"All results"
+
+"volume réparti sur plusieurs disques, dont un manque"
+"volume spread over several disks, one of which is missing"
+
+"Disque : "
+"Disk:  "
+
+"la table des matières de l'archive est abîmée"
+"the archive's table of contents is damaged"
+
+"Rien n'a été écrit. Pour confirmer : --confirmer "
+"Nothing was written. To confirm: --confirm "
+
+"Le dossier "
+"Folder "
+
+", en partie illisible"
+", partly unreadable"
+
+"Copie en cours"
+"Copy in progress"
+
+"structure incohérente"
+"inconsistent structure"
+
+"Recherche des versions précédentes"
+"Looking for previous versions"
+
+"Image à créer, ou copie commencée à reprendre"
+"Image to create, or started copy to resume"
+
+"Chercher dans le contenu"
+"Search inside files"
+
+"Aucune partition reconnue dans "
+"No partition recognized in "
+
+"Enregistrez ou annulez d'abord les modifications en cours."
+"Save or discard the current changes first."
+
+"Différence;Partition;Chemin;Taille sur le premier;Taille sur le second;Détail"
+"Difference;Partition;Path;Size on the first;Size on the second;Detail"
+
+"version précédente endommagée : bloc inattendu à "
+"damaged previous version: unexpected block at "
+
+"Octets attendus en hexadécimal, par exemple 55 AA ou 4D 5A ?? 00."
+"Bytes are expected in hexadecimal, for example 55 AA or 4D 5A ?? 00."
+
+"Contient : "
+"Contains: "
+
+"Aucune version précédente gardée par Windows sur ce disque."
+"No previous version kept by Windows on this disk."
+
+"Remonter"
+"Mount again"
+
+"Vide pour tous les fichiers, ou par exemple *.txt"
+"Empty for all files, or for example *.txt"
+
+"                                                             sans --confirmer, montre seulement ce qui serait fait"
+"                                                             without --confirm, only shows what would be done"
+
+"Comparer avec une autre image..."
+"Compare with another image..."
+
+"  java -jar DiskImageExplorer.jar comparer image1 image2 [partition1 [partition2]] [--rapide] [--sortie fichier.csv]"
+"  java -jar DiskImageExplorer.jar compare image1 image2 [partition1 [partition2]] [--quick] [--output file.csv]"
+
+"fichier chiffré par Windows (EFS)"
+"file encrypted by Windows (EFS)"
+
+"2_structure_correcte"
+"2_correct_structure"
+
+"L'écriture sur "
+"Writing to "
+
+"Copier un disque en mauvais état..."
+"Copy a failing disk..."
+
+"objet ZFS absent : "
+"missing ZFS object: "
+
+" secteurs différents, le premier à "
+" different sectors, the first at "
+
+"image DMG chiffrée par une ancienne version de Mac OS X (10.3) : non prise en charge"
+"DMG image encrypted by an old version of Mac OS X (10.3): not supported"
+
+"image abîmée : "
+"damaged picture: "
+
+"DiskImage Explorer a besoin du mot de passe d'un administrateur pour écrire sur le disque."
+"DiskImage Explorer needs an administrator password to write to the disk."
+
+"QCOW2 (QEMU, Proxmox, virt-manager) : les zones vides ne sont pas stockées"
+"QCOW2 (QEMU, Proxmox, virt-manager): empty areas are not stored"
+
+"Disque à effacer :"
+"Disk to erase:"
+
+"archive abîmée"
+"damaged archive"
+
+"Ouverture du disque..."
+"Opening the disk..."
+
+"Contrôler les fichiers"
+"Check the files"
+
+"Terminé. Une nouvelle copie vers la même image reprendra les secteurs illisibles."
+"Done. Another copy to the same image will try the unreadable sectors again."
+
+"la fin du document manque"
+"the end of the document is missing"
+
+"  java -jar DiskImageExplorer.jar chercher image texte [partition [dossier]] [--octets] [--casse] [--nom *.txt] [--brut]"
+"  java -jar DiskImageExplorer.jar search image text [partition [folder]] [--bytes] [--match-case] [--name *.txt] [--raw]"
+
+"Impossible de remplacer "
+"Cannot replace "
+
+"En trop"
+"Wasted"
+
+"  Chercher dans le contenu : un texte ou des octets, dans les fichiers ou tout le disque.\n"
+"  Search inside files: some text or bytes, in the files or on the whole disk.\n"
+
+"L'image <b>"
+"The image <b>"
+
+" disques sur "
+" disks out of "
+
+"le début ne correspond pas au type du fichier"
+"the beginning does not match the type of the file"
+
+"Cette image est rangée dans un autre disque : extrayez-la d'abord, puis ouvrez la copie pour la réparer."
+"This image is stored inside another disk: extract it first, then open the copy to repair it."
+
+"aucune image dans le fichier"
+"no picture in the file"
+
+"lecture incomplète"
+"incomplete read"
+
+"controle.csv"
+"check.csv"
+
+"Montrer aussi les disques internes"
+"Also show internal disks"
+
+"variante peu courante de ce format"
+"uncommon variant of this format"
+
+"réserve ZFS créée sur un processeur gros-boutiste (SPARC, PowerPC), non prise en charge"
+"ZFS pool created on a big-endian processor (SPARC, PowerPC), not supported"
+
+"page de table ReFS abîmée"
+"damaged ReFS table page"
+
+"en-tête DMG chiffré invalide"
+"invalid header of the encrypted DMG"
+
+"membre de "
+"member of "
+
+"Plus gros fichiers"
+"Biggest files"
+
+", tous les blocs sont présents ; ce format n'a pas de somme de contrôle"
+", all blocks present; this format has no checksum"
+
+"Contrôler les fichiers (intacts ou abîmés)..."
+"Check the files (intact or damaged)..."
+
+" disque ouvert"
+" disk opened"
+
+" d'un côté, "
+" on one side, "
+
+" groupes de fichiers identiques, "
+" groups of identical files, "
+
+"L'option --versions, ajoutée à une commande, permet de les lire comme des partitions."
+"The --versions option, added to a command, lets them be read like partitions."
+
+" n'existe que sur le second."
+" only exists on the second."
+
+"Contrôler"
+"Check"
+
+"ZFS (illisible avec les disques ouverts)"
+"ZFS (unreadable with the disks opened)"
+
+"Le disque n'a pas pu être démonté : fermez les fichiers et les programmes qui l'utilisent, puis réessayez."
+"The disk could not be unmounted: close the files and programs that use it, then try again."
+
+"4_abimes"
+"4_damaged"
+
+"  java -jar DiskImageExplorer.jar place image [partition [dossier]] [--doublons]"
+"  java -jar DiskImageExplorer.jar space image [partition [folder]] [--duplicates]"
+
+"structure interrompue à "
+"structure broken at "
+
+"                                                             ce qui occupe la place, fichiers en double"
+"                                                             what takes up the space, duplicate files"
+
+"aucune image choisie"
+"no image chosen"
+
+", relue et vérifiée."
+", read back and verified."
+
+"Où"
+"Where"
+
+"cette partie du volume Btrfs est sur un disque absent"
+"this part of the Btrfs volume is on a missing disk"
+
+"Image écrite, relue et vérifiée. Le disque peut être éjecté."
+"Image written, read back and verified. The disk can be ejected."
+
+" Linux"
+" (Linux)"
+
+" (la commande disques les énumère)"
+" (the disks command lists them)"
+
+"Comparer"
+"Compare"
+
+" dans l'archive"
+" in the archive"
+
+"un volume ZFS est en lecture seule"
+"a ZFS volume is read-only"
+
+"Aucune de ses partitions n'est montée par l'ordinateur."
+"None of its partitions is mounted by the computer."
+
+"Dossiers"
+"Folders"
+
+"un disque VHDX est limité à 64 To : choisir QCOW2 ou IMG"
+"a VHDX disk is limited to 64 TB: choose QCOW2 or IMG"
+
+"Copier un disque en mauvais état"
+"Copy a failing disk"
+
+" copiés sur "
+" copied out of "
+
+" illisibles"
+" unreadable"
+
+"niveau non pris en charge"
+"level not supported"
+
+" pages, sommes de contrôle justes"
+" pages, checksums correct"
+
+"un volume réparti sur plusieurs disques est en lecture seule"
+"a volume spread over several disks is read-only"
+
+"Voir dans la fenêtre principale"
+"Show in the main window"
+
+"l'index de la vidéo manque : elle ne peut pas être lue telle quelle"
+"the index of the video is missing: it cannot be played as is"
+
+"Résultat"
+"Result"
+
+" pour une image de "
+" for an image of "
+
+"Secteurs défectueux remplacés"
+"Bad sectors replaced"
+
+"Contour des zones abîmées"
+"Edges of the damaged areas"
+
+"Place occupée et fichiers en double..."
+"Space used and duplicate files..."
+
+"objet ReFS absent : "
+"missing ReFS object: "
+
+"  d'une partition ou d'un système de fichiers. Le mot de passe d'une image chiffrée est\n"
+"  of a partition or of a file system. The password of an encrypted image is asked for\n"
+
+" identiques."
+" identical."
+
+" seulement sur le premier, "
+" only on the first, "
+
+"Windows n'a gardé aucune version précédente sur ce disque.\nIl les supprime quand la place manque, ou quand la protection du système est désactivée."
+"Windows kept no previous version on this disk.\nIt deletes them when space runs short, or when system protection is turned off."
+
+"Démonté : "
+"Unmounted: "
+
+"Ouvrir comme une image de disque"
+"Open as a disk image"
+
+"Chercher :"
+"Search for:"
+
+"Image QCOW"
+"QCOW image"
+
+"il était en cours de transformation"
+"it was being reshaped"
+
+"                                                             texte ou octets dans les fichiers, ou dans tout le"
+"                                                             text or bytes in the files, or on the whole"
+
+"Aucune différence : "
+"No difference: "
+
+" dans "
+" in "
+
+"programme DOS, sans somme de contrôle"
+"DOS program, without a checksum"
+
+" de l'autre"
+" on the other"
+
+"chiffrement QCOW2 inconnu"
+"unknown QCOW2 encryption"
+
+"au moins "
+"at least "
+
+"Choisissez d'abord un élément de la liste."
+"Choose an item of the list first."
+
+"Windows n'a pas pu démonter le disque : fermez ce qui l'utilise puis réessayez."
+"Windows could not unmount the disk: close what is using it, then try again."
+
+"Zones abîmées, secteur par secteur"
+"Damaged areas, sector by sector"
+
+"Jeu de données"
+"Dataset"
+
+", monté : "
+", mounted: "
+
+"  java -jar DiskImageExplorer.jar ecrire image disque [--confirmer nom_du_disque] [--sans-verification]"
+"  java -jar DiskImageExplorer.jar write image disk [--confirm disk_name] [--no-verify]"
+
+"Cette image est rangée dans un autre disque : extrayez-la d'abord, puis ouvrez la copie."
+"This image is stored inside another disk: extract it first, then open the copy."
+
+"document protégé par un mot de passe"
+"document protected by a password"
+
+"clé de chiffrement VirtualBox illisible"
+"unreadable VirtualBox encryption key"
+
+"une réserve ZFS est en lecture seule"
+"a ZFS pool is read-only"
+
+"Retirer"
+"Remove"
+
+"seulement sur le second"
+"only on the second"
+
+" (non pris en charge)"
+" (not supported)"
+
+"volume ZFS"
+"ZFS volume"
+
+"Choisissez une partition de chaque côté, ou toutes les partitions des deux."
+"Choose one partition on each side, or all the partitions of both."
+
+"Trouvé dans le disque brut : aucun fichier n'est associé à cette position."
+"Found on the raw disk: no file goes with this position."
+
+"l'écriture s'est arrêtée"
+"writing stopped"
+
+"Continuer sans eux"
+"Continue without them"
+
+"structure correcte, mais la somme de contrôle ne correspond pas"
+"correct structure, but the checksum does not match"
+
+"Effacer le disque et écrire l'image"
+"Erase the disk and write the image"
+
+"Enregistrer le résultat..."
+"Save the result..."
+
+"  VMDK, VHD, VDI, QCOW2, VHDX, E01, IMG (image brute), IMG.GZ ou en morceaux de 4 Go.\n"
+"  VMDK, VHD, VDI, QCOW2, VHDX, E01, IMG (raw image), IMG.GZ or 4 GB pieces.\n"
+
+"Image écrite. Le disque peut être éjecté."
+"Image written. The disk can be ejected."
+
+"Aucune partition de ce disque n'est montée."
+"No partition of this disk is mounted."
+
+"début et fin du document présents"
+"beginning and end of the document present"
+
+"Les disques de l'ordinateur n'ont pas pu être énumérés."
+"The disks of the computer could not be listed."
+
+" fichiers, sommes de contrôle justes"
+" files, checksums correct"
+
+"compression ZFS inconnue ("
+"unknown ZFS compression ("
+
+"Différence"
+"Difference"
+
+"ce fichier existe déjà et n'est pas une copie à reprendre : "
+"this file already exists and is not a copy to resume: "
+
+"lecture impossible : "
+"cannot be read: "
+
+"Pour confirmer, tapez "
+"To confirm, type "
+
+"même taille, contenu différent à partir de l'octet "
+"same size, contents differ from byte "
+
+"Place occupée"
+"Space used"
+
+" pages, taille exacte ; ce format n'a pas de somme de contrôle"
+" pages, exact size; this format has no checksum"
+
+"la table des matières de l'archive manque"
+"the archive's table of contents is missing"
+
+"Reprise de la copie commencée : "
+"Resuming the copy already started: "
+
+"décodeur absent de cette version de Java"
+"decoder missing from this version of Java"
+
+"Lire un disque Windows tel qu'il était à ses points de restauration"
+"Read a Windows disk as it was at its restore points"
+
+" restent à essayer"
+" still to try"
+
+"ce format ne contient rien qui permette de le vérifier"
+"nothing in this format makes it possible to check it"
+
+"DiskImage Explorer a besoin du mot de passe d'un administrateur pour lire les disques de l'ordinateur."
+"DiskImage Explorer needs an administrator password to read the disks of the computer."
+
+"VHDX dynamique (Hyper-V, Windows 8 et suivants) : disques jusqu'à 64 To"
+"Dynamic VHDX (Hyper-V, Windows 8 and later): disks up to 64 TB"
+
+", version du "
+", version of "
+
+"Comparer deux disques"
+"Compare two disks"
+
+"Le système n'a pas pu monter ce disque : il ne sait sans doute pas lire ses partitions."
+"The system could not mount this disk: it probably cannot read its partitions."
+
+"Groupe"
+"Group"
+
+" autres éléments, plus petits"
+" other, smaller items"
+
+"3_non_verifiables"
+"3_cannot_be_checked"
+
+"une version précédente est en lecture seule"
+"a previous version is read-only"
+
+"Image écrite sur "
+"Image written to "
+
+"Choisir l'autre image..."
+"Choose the other image..."
+
+"  java -jar DiskImageExplorer.jar controler image [partition [dossier]] [--sortie fichier.csv]"
+"  java -jar DiskImageExplorer.jar test image [partition [folder]] [--output file.csv]"
+
+"archive protégée par un mot de passe"
+"archive protected by a password"
+
+"contenu gardé dans l'inode, incomplet"
+"contents kept in the inode, incomplete"
+
+"Ce disque contient le système de l'ordinateur : il ne peut pas être démonté."
+"This disk holds the computer's system: it cannot be unmounted."
+
+"racine ZFS introuvable"
+"ZFS root not found"
+
+"Nombre"
+"Count"
+
+"nom inconnu"
+"unknown name"
+
+"  Assembler plusieurs disques : RAID, LVM, Btrfs, ZFS, disques dynamiques. Les images des\n"
+"  Combine several disks: RAID, LVM, Btrfs, ZFS, dynamic disks. The images of the other\n"
+
+"Choisissez le disque à copier et l'image à créer."
+"Choose the disk to copy and the image to create."
+
+"description du RAID illisible"
+"unreadable RAID description"
+
+", il en faut au moins "
+", at least this many are needed: "
+
+"Interrompu : le disque est effacé et l'image n'y est pas entière."
+"Stopped: the disk is erased and the image on it is not complete."
+
+"déplacé ou renommé"
+"moved or renamed"
+
+", taille exacte ; ce format n'a pas de somme de contrôle"
+", exact size; this format has no checksum"
+
+"illisible : "
+"unreadable: "
+
+"copié"
+"copied"
+
+"Image DMG"
+"DMG image"
+
+"L'image peut occuper jusqu'à "
+"The image can take up to "
+
+"Taille;Fichiers;Partition;Dossier"
+"Size;Files;Partition;Folder"
+
+"fichier vide"
+"empty file"
+
+" images décrites"
+" pictures described"
+
+"Assembler plusieurs disques (RAID, LVM, Btrfs, ZFS)..."
+"Combine several disks (RAID, LVM, Btrfs, ZFS)..."
+
+"la fin du programme manque"
+"the end of the program is missing"
+
+"Dossier impossible à créer : "
+"This folder cannot be created: "
+
+"Menu Outils\n"
+"Tools menu\n"
+
+"sommaire de la base abîmé"
+"damaged database header"
+
+"  et signalé.\n\n"
+"  and reported.\n\n"
+
+"Groupe;Taille;Partition;Chemin"
+"Group;Size;Partition;Path"
+
+", ce qui manque est calculé"
+", what is missing is computed"
+
+"ne contient que des zéros : le contenu a disparu du disque"
+"contains only zeros: the contents are gone from the disk"
+
+" ne sont pas du son MP3"
+" are not MP3 sound"
+
+" abîmés, "
+" damaged, "
+
+"chaîne de secteurs qui sort du document"
+"chain of sectors that leaves the document"
+
+"tailles différentes, début identique"
+"different sizes, same beginning"
+
+"Retire ce disque du Finder ou de l'Explorateur, sans l'éjecter"
+"Removes this disk from the Finder or File Explorer, without ejecting it"
+
+" disques"
+" disks"
+
+" décompressés, somme de contrôle juste"
+" decompressed, checksum correct"
+
+"table des matières présente ; compression inconnue de Java"
+"table of contents present; compression unknown to Java"
+
+", certains fichiers seront illisibles"
+", some files will be unreadable"
+
+"image abîmée"
+"damaged picture"
+
+"Ouvrir la copie"
+"Open the copy"
+
+"Fait réapparaître ce disque dans le Finder ou l'Explorateur"
+"Makes this disk appear again in the Finder or File Explorer"
+
+" ; ce format n'a pas de somme de contrôle"
+"; this format has no checksum"
+
+"Chercher dans le contenu..."
+"Search inside files..."
+
+"  java -jar DiskImageExplorer.jar image source destination [--partition nom] [--format vmdk|vhd|vdi|qcow2|vhdx|img|img.gz|e01|001]"
+"  java -jar DiskImageExplorer.jar image source destination [--partition name] [--format vmdk|vhd|vdi|qcow2|vhdx|img|img.gz|e01|001]"
+
+"jeu de données ZFS vide"
+"empty ZFS dataset"
+
+"Terminé : le disque a été copié en entier."
+"Done: the whole disk was copied."
+
+"                                                             restauration) ; --versions les ajoute aux autres commandes"
+"                                                             points); --versions adds them to the other commands"
+
+" version précédente ajoutée à la liste de gauche."
+" previous version added to the list on the left."
+
+" seulement sur le second"
+" only on the second"
+
+"  autres disques sont ajoutées d'office quand elles sont dans le même dossier.\n"
+"  disks are added automatically when they are in the same folder.\n"
+
+"                                                             fichiers effacés : avec leur nom (NTFS, FAT, exFAT, ext3, ext4),"
+"                                                             deleted files: with their name (NTFS, FAT, exFAT, ext3, ext4),"
+
+". Pour lire ses volumes, ouvrir aussi les images de ses autres disques (menu Outils, Assembler plusieurs disques)."
+". To read its volumes, also open the images of its other disks (Tools menu, Combine several disks)."
+
+"Les parties saines sont copiées d'abord ; les zones abîmées ensuite, de plus en plus près des secteurs morts."
+"Healthy areas are copied first; then the damaged ones, closer and closer to the dead sectors."
+
+" fichier, somme de contrôle juste"
+" file, checksum correct"
+
+" n'existe que sur le premier."
+" only exists on the first."
+
+"place_occupee.csv"
+"space_used.csv"
+
+"Un RAID, un groupe LVM, un volume Btrfs ou ZFS et les disques dynamiques de Windows peuvent s'étendre sur plusieurs disques : il faut les ouvrir ensemble. Rien n'y est écrit."
+"A RAID, an LVM group, a Btrfs or ZFS volume and the dynamic disks of Windows can be spread over several disks: they have to be opened together. Nothing is written to them."
+
+"Images des autres disques"
+"Images of the other disks"
+
+"Par exemple 55 AA, ou 4D 5A ?? 00 où ?? remplace n'importe quel octet"
+"For example 55 AA, or 4D 5A ?? 00 where ?? stands for any byte"
+
+" : il est sans doute défectueux"
+": it is probably faulty"
+
+"y sera copiée secteur par secteur, avec ses partitions."
+"will be copied to it sector by sector, with its partitions."
+
+"Image  : "
+"Image: "
+
+"Ce disque va avec d'autres, sans lesquels une partie de ses volumes ne peut pas être lue :"
+"This disk goes with others, without which some of its volumes cannot be read:"
+
+"Extraire la liste, triée..."
+"Extract the list, sorted..."
+
+" :"
+":"
+
+"groupe LVM "
+"LVM group "
+
+" blocs de son sur "
+" sound blocks out of "
+
+"À ouvrir avec <b>"
+"To open with <b>"
+
+" image décrite"
+" picture described"
+
+"Où garder l'image du contenu actuel"
+"Where to keep the image of the present contents"
+
+"données compressées par ReFS, non prises en charge"
+"data compressed by ReFS, not supported"
+
+" occupés pour rien."
+" wasted."
+
+"point de reprise introuvable"
+"checkpoint not found"
+
+"  Sur NTFS, FAT, exFAT, ext3 et ext4, les fichiers encore décrits par le disque\n"
+"  On NTFS, FAT, exFAT, ext3 and ext4, the files still described on the disk\n"
+
+"Sans le mode édition, l'image n'est jamais modifiée. Un disque de l'ordinateur ne l'est que par\n« Réparer le disque » et « Écrire cette image sur un disque », après confirmation."
+"Without edit mode, the image is never modified. A disk of the computer is only modified by\n“Repair the disk” and “Write this image to a disk”, after confirmation."
+
+"aucune copie de cette zone n'est sur les disques présents"
+"no copy of this area is on the disks present"
+
+"disque dynamique"
+"dynamic disk"
+
+"Tout ce que contient le disque choisi sera effacé, sans retour possible."
+"Everything on the chosen disk will be erased, with no way back."
+
+"Outils"
+"Tools"
+
+"somme de contrôle juste"
+"checksum correct"
+
+" : contenu abîmé"
+": damaged contents"
+
+" fichiers identiques."
+" identical files."
+
+" dossiers"
+" folders"
+
+"le fichier est plus long que la place qu'il occupe : sa fin manque"
+"the file is longer than the space it takes up: its end is missing"
+
+"Dans :"
+"In:"
+
+" existe déjà et n'est pas une copie à reprendre. Le remplacer ?"
+" already exists and is not a copy to resume. Replace it?"
+
+"contenu abîmé à "
+"damaged contents at "
+
+"Copie les fichiers affichés dans un dossier par résultat : intacts, abîmés..."
+"Copies the files shown to one folder per result: intact, damaged..."
+
+"Mot de passe annulé : rien n'a été écrit."
+"Password cancelled: nothing was written."
+
+"la fin du fichier manque"
+"the end of the file is missing"
+
+"Tous les fichiers du disque"
+"All the files of the disk"
+
+"Commencer la copie"
+"Start copying"
+
+"Interrompu."
+"Stopped."
+
+"Les formats sans somme de contrôle ne sont vérifiés que dans leur structure."
+"For formats without a checksum, only the structure is checked."
+
+"réserve ZFS "
+"ZFS pool "
+
+"_avant"
+"_before"
+
+"RAID linéaire"
+"linear RAID"
+
+"Disque membre de "
+"Disk that is a member of "

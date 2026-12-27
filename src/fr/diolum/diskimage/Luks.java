@@ -50,6 +50,20 @@ final class Luks {
         }
     }
 
+    /** Cipher of the data that a LUKS header describes, once opened with this password; null when it is refused. */
+    static VolumeCipher open(DiskImage img, long start, byte[] secret) throws IOException {
+        // The data is elsewhere, wherever the image puts it: the length does not matter here.
+        LockedFs f = probe(img, start, 1L << 60);
+        if (!(f instanceof Locked)) throw new IOException(Lang.t("en-tête LUKS illisible"));
+        Locked l = (Locked) f;
+        if (l.refusal() != null) throw new IOException(l.refusal());
+        for (Slot s : l.slots) {
+            byte[] key = l.master(s, secret);
+            if (key != null) return cipher(l.cipher, key, l.sectorSize);
+        }
+        return null;
+    }
+
     private static boolean magic(byte[] h, char a, char b, char c, char d) {
         return h[0] == a && h[1] == b && h[2] == c && h[3] == d && h[4] == (byte) 0xBA && h[5] == (byte) 0xBE;
     }

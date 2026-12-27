@@ -12,12 +12,15 @@ BSD, Solaris, IRIX, Amiga and Atari machines and VMware ESXi servers.
 It is also a recovery tool: disk diagnostic, deleted file search (with the original
 names when possible), lost partition search (deleted
 partition, erased or damaged partition table), copy of a disk or a partition to an
-image file, conversion of an image from one format to another, unlocking of
-BitLocker, LUKS and encrypted APFS volumes.
+image file, copy of a failing disk, conversion of an image from one format to
+another, unlocking of BitLocker, LUKS and encrypted APFS volumes. The Tools menu
+compares two disks, searches inside files, shows what takes up the space, tells
+intact files from damaged ones and combines the disks of a RAID.
 
 By default the image is opened read-only. It is only modified if you turn on the
-"Edit mode" switch and then save your changes. A disk of the computer is never
-modified.
+"Edit mode" switch and then save your changes. A disk of the computer is only written
+to by "Repair the disk" and "Write this image to a disk", on request and after
+confirmation.
 
 Requires Java 8 or later. Windows, macOS and Linux. The program is a single file,
 DiskImageExplorer.jar, with no library to install besides.
@@ -96,7 +99,39 @@ CD or DVD image                    .iso .nrg          no
 
 Snapshots (differencing disks) are opened with their parent disk, which must be
 in the same folder. A compressed image is first unpacked to a temporary file,
-deleted when it is closed. Encrypted DMG images are not read.
+deleted when it is closed.
+
+Encrypted images: the password is asked for when the image is opened, and is not kept.
+DMG (AES 128 and 256), QCOW2 (LUKS and the older AES encryption) and VDI images
+encrypted by VirtualBox are read. With the older AES encryption of QCOW2, nothing tells
+whether the password is right: a wrong one gives an unrecognized disk.
+
+Image inside the image: when the open disk itself contains disk images (the virtual
+machines of a PC, a backup...), double-clicking one opens it without extracting it. The
+path at the top keeps the first disk: click its name to go back. An image opened this way
+is read-only. On the command line: image::partition:/path/of/the_image.
+
+
+Several disks at once: RAID, LVM, Btrfs, ZFS, dynamic disks
+-----------------------------------------------------------
+A RAID, an LVM group, a Btrfs volume, a ZFS pool or a dynamic volume of Windows can be
+spread over several disks. The program recognizes them when one of the disks is opened. If
+the images of the other disks are in the same folder, it adds them by itself, in the right
+order, whatever their names. Otherwise it offers to choose them; Tools menu, "Combine
+several disks" does the same at any time, with images or with disks connected to the
+computer. Nothing is written to them.
+
+Supported:
+- Linux software RAID (md, also used by many NAS): linear, RAID 0, 1, 4, 5, 6 and 10;
+- LVM: linear, striped, mirrored, RAID 1, 5, 6 and 10 volumes;
+- Btrfs: single, dup, raid0, raid1, raid1c3, raid1c4, raid10, raid5 and raid6;
+- ZFS: single disk, mirror, RAID-Z1, Z2 and Z3, pools made of several groups;
+- dynamic disks of Windows: simple, spanned, striped, mirrored and RAID 5 volumes.
+
+When a disk is missing (two for RAID 6 or RAID-Z2, three for RAID-Z3), what it held is
+computed from the others and the files are read normally. When too many are missing, the
+disk's information says how many are needed. On the command line, the disks of the same
+folder are found automatically; add --with IMAGE for each one that is elsewhere.
 
 
 Partition tables and file systems
@@ -104,17 +139,22 @@ Partition tables and file systems
 Partition tables: MBR (with extended partitions), GPT (the backup copy is used
 when the primary one is damaged), Apple Partition Map, BSD disklabel, Sun and
 Solaris VTOC, SGI, Amiga RDB, Atari AHDI, LVM2 logical volumes (linear, striped,
-mirrored, thin with their snapshots), Linux software RAID 1, APFS containers, VMware ESXi volume manager, and the SCO Unix
-partition (type 0x63) with its "divvy" divisions (boot, swap, root, u...).
+mirrored, RAID, thin with their snapshots), Linux software RAID, dynamic disks of
+Windows (LDM), APFS containers, VMware ESXi volume manager, and the SCO Unix partition
+(type 0x63) with its "divvy" divisions (boot, swap, root, u...).
 
 File systems, read:    HTFS, EAFS, AFS, S51K (SCO), FAT12/16/32, ext2/3/4, NTFS,
                        exFAT, HFS, HFS+, HFSX (Mac OS extended), APFS, UFS1, UFS2, XFS, Btrfs,
-                       F2FS, JFS, ReiserFS 3, Minix 1 to 3, Amiga OFS and FFS,
+                       ZFS, ReFS 3 (1), F2FS, JFS, ReiserFS 3, HPFS (OS/2), BeFS
+                       (BeOS, Haiku), QNX4, QNX6, Minix 1 to 3, Amiga OFS and FFS,
                        SquashFS 4, cramfs, romfs, VMFS 5 and 6, ISO 9660 (Joliet,
                        Rock Ridge), UDF 1.02 to 2.60, CD audio tracks (as WAV).
 File systems, edited:  FAT12, FAT16, FAT32, ext2, ext3, ext4.
 Encrypted volumes:     BitLocker, LUKS 1 and 2, APFS (password or key).
-Recognized, not read:  Linux swap, ReFS, ZFS, EROFS, NILFS2.
+Recognized, not read:  Linux swap, ReFS 1, EROFS, NILFS2.
+(1) The ReFS reader was written from the documentation of the format and has not been
+    tried on a real volume yet. Every page is checked against its checksum: when they
+    disagree, the volume is refused rather than misread.
 NTFS files compressed by Windows are read, including "Compact OS" ones.
 
 
@@ -133,11 +173,15 @@ Extract all        creates one folder per partition with the whole tree, and a
                    CSV list of the contents.
 Disks              opens a disk connected to the computer. Reading requires
                    administrator rights; exploring, extracting and editing never
-                   modify the disk. Only "Repair the disk" writes to it.
+                   modify the disk. "Unmount" removes the chosen disk from the
+                   Finder or File Explorer without ejecting it, and "Mount again"
+                   brings it back. The system disk cannot be unmounted.
 Create image       copies the disk, the open image or a single partition to a
-                   VMDK, VHD or VDI file (empty areas are not stored) or to a raw
-                   IMG file. Also the way to convert an image to another format.
-                   The image is read back to verify it.
+                   VMDK, VHD, VDI, QCOW2 or VHDX file (empty areas are not
+                   stored), an E01 or IMG.GZ file (compressed), a raw IMG file, or
+                   raw pieces of 4 GB for a FAT32 destination. Also the way to
+                   convert an image to another format. The image is read back to
+                   verify it.
 Mount              makes the open disk, or one of its partitions, appear in the
                    Finder or in File Explorer, read-only. See "Mounting a
                    disk" below.
@@ -147,8 +191,9 @@ Recover            Disk diagnostic: installed systems, encrypted or damaged
                    function that suits each point. It runs by itself when an
                    image is opened, and its window opens when nothing can be
                    read.
-                   Deleted files: on NTFS, FAT and exFAT, those that are still
-                   described come back with their name, folder and date; the
+                   Deleted files: on NTFS, FAT, exFAT, ext3 and ext4, those that
+                   are still described (in the journal for ext3 and ext4) come
+                   back with their name, folder and date; the
                    others are recognized by their contents in the free areas
                    (images, documents, archives, programs, disk images, audio,
                    video).
@@ -157,8 +202,65 @@ Recover            Disk diagnostic: installed systems, encrypted or damaged
 Edit mode          in FAT and ext partitions: add files and folders, create a
                    folder, rename, delete. Changes are kept aside until "Save
                    changes"; keep a copy of the image before saving.
-Repair             the only function that writes to a disk of the computer. See
-                   "Repairing a disk" below.
+Repair             writes to the disk. See "Repairing a disk" below.
+
+
+Tools menu
+----------
+None of these commands modifies the open disk. Those that give a list open a window of
+their own, which can stay open beside the disk; the list can be saved as a CSV file.
+
+Compare with another image      files added, deleted, changed, moved or renamed between
+                                the open disk and another image, for one partition or for
+                                the whole disk. The chosen files can be extracted from
+                                both sides at once.
+Search inside files             some text (in all common encodings, and inside Office
+                                documents and ZIP archives) or a series of bytes
+                                (4D 5A ?? 00), in the files or on the raw disk, deleted
+                                files included.
+Space used and duplicate files  the space taken by each folder, the biggest files, and
+                                the files with identical contents.
+Check the files                 tells intact files from damaged ones, mostly useful after
+                                recovering deleted files: photos are decoded, archives,
+                                Office documents and PDF decompressed, checksums computed
+                                again. "Extract the list, sorted" copies the files to one
+                                folder per result.
+Windows previous versions       adds the past states of an NTFS disk kept by Windows with
+                                its restore points to the list on the left, with their
+                                date.
+Combine several disks           see "Several disks at once" above.
+Copy a failing disk             see below.
+Write this image to a disk      see below. ERASES the chosen disk.
+
+
+Copying a failing disk
+----------------------
+A disk with unreadable sectors, or one that hangs or disconnects, may stop for good at any
+time. Tools menu, "Copy a failing disk" first gets everything that reads well, skipping
+further and further as soon as a read fails; then what was skipped, starting from the end;
+then the edges of the damaged areas and these areas sector by sector; and finally, if asked,
+extra tries on the sectors that resist. The window shows the state of each area.
+
+The copy can be stopped and resumed later, even after a power cut or an unplugged disk: its
+progress is noted in a .map file next to the image. Choose the same disk and the same image
+to go on. This file follows the format of GNU ddrescue, which can continue a copy started
+here, and the other way round. The disk is never modified. Look for the files in the image
+afterwards, so that the disk is no longer used.
+
+
+Writing an image to a disk
+--------------------------
+Tools menu, "Write this image to a disk" copies the open image to a USB stick, a memory
+card or an external disk, to boot from it or to put a backup back in place. Every format
+that can be read will do.
+
+WARNING. Everything on the chosen disk is erased, with no way back. Only external disks are
+offered (a box shows the internal ones); the system disk, the disk that holds the image and
+a disk that is too small are refused; the window shows what the disk now contains and offers
+to keep a compressed image of it first; the name of the disk has to be typed (disk4, sdb,
+PhysicalDrive2), then confirmed once more; and the program checks that it is still the same
+disk just before writing. The partitions are unmounted, the image is written, then read back
+and compared. Administrator rights are required.
 
 
 Mounting a disk, read-only (macOS, Windows)
@@ -326,7 +428,8 @@ APFS: the password of a user of the Mac, or the recovery key. The internal disk
 of a Mac with a T2 chip or Apple Silicon can only be unlocked on that Mac.
 
 Not supported: a BitLocker volume whose only key is in the TPM chip, smart cards
-and certificates, LUKS volumes encrypted with Serpent, Twofish or Camellia.
+and certificates, LUKS volumes encrypted with Serpent, Twofish or Camellia, encrypted
+ZFS datasets.
 
 
 Command line
@@ -344,15 +447,27 @@ French and English names of commands and options are both accepted.
   java -jar DiskImageExplorer.jar recover image folder [partition] [--all]
   java -jar DiskImageExplorer.jar partitions image [--deep]
   java -jar DiskImageExplorer.jar image source destination [--partition name]
-                    [--format vmdk|vhd|vdi|img] [--no-free-space] [--no-verify]
+                    [--format vmdk|vhd|vdi|qcow2|vhdx|img|img.gz|e01|001]
+                    [--no-free-space] [--no-verify]
+  java -jar DiskImageExplorer.jar rescue disk copy.img [--retries 3]
+  java -jar DiskImageExplorer.jar compare image1 image2 [partition1 [partition2]]
+                    [--quick] [--output file.csv]
+  java -jar DiskImageExplorer.jar search image text [partition [folder]] [--bytes]
+                    [--match-case] [--name *.txt] [--raw]
+  java -jar DiskImageExplorer.jar space image [partition [folder]] [--duplicates]
+  java -jar DiskImageExplorer.jar test image [partition [folder]] [--output file.csv]
+  java -jar DiskImageExplorer.jar versions image
   java -jar DiskImageExplorer.jar disks
+  java -jar DiskImageExplorer.jar unmount disk
   java -jar DiskImageExplorer.jar tools
   java -jar DiskImageExplorer.jar repair disk_or_image [--lost-partitions] [--deep]
   java -jar DiskImageExplorer.jar repair disk --confirm disk [--backup file.bin]
   java -jar DiskImageExplorer.jar repair image --confirm image [--output new_image] [--backup file.bin]
   java -jar DiskImageExplorer.jar restore file.bin
+  java -jar DiskImageExplorer.jar write image disk [--confirm disk_name] [--no-verify]
+                    (ERASES the disk; without --confirm, only shows what would be done)
   java -jar DiskImageExplorer.jar grow image new_image --size 40G [--grow-partition]
-                    [--format vmdk|vhd|vdi|img]
+                    [--format vmdk|vhd|vdi|qcow2|vhdx|img|img.gz|e01|001]
   java -jar DiskImageExplorer.jar add image partition folder file... [--replace]
   java -jar DiskImageExplorer.jar mkdir image partition path
   java -jar DiskImageExplorer.jar delete image partition path
@@ -361,7 +476,10 @@ French and English names of commands and options are both accepted.
 
 Options added to any command:
   --lost-partitions            also uses the lost partitions found (quick search)
-  --password PASSWORD          unlocks encrypted volumes (password or recovery key)
+  --with IMAGE                 another disk of the same RAID or volume (repeat for each)
+  --versions                   also reads the previous versions kept by Windows
+  --password PASSWORD          unlocks encrypted volumes and images (password or
+                               recovery key)
   --ask-password               asks for it on the keyboard, without displaying it
   --key-file FILE              BitLocker (.BEK) or LUKS key file
   --language en|fr             language of the messages
@@ -380,8 +498,23 @@ Limits
 - LUKS was checked on volumes made by cryptsetup and QEMU; F2FS, JFS, ReiserFS 3.6,
   Minix, Amiga and LVM on volumes filled by the Linux 6.8 kernel; deleted files with
   their names on volumes written by Linux, not by Windows.
-- Exploring, extracting and editing never write to a disk of the computer; only
-  the "Repair the disk" function writes, on request and after confirmation.
+- RAID, LVM, Btrfs and ZFS over several disks were checked on volumes made under Linux
+  (mdadm, LVM, Btrfs, OpenZFS 2.2), complete and then with one to three disks missing;
+  dynamic disks on images of Windows Server 2003 and 2008. Not supported: RAID made by
+  controller cards and motherboards (unless seen as one disk), a RAID being reshaped,
+  dRAID, encrypted ZFS datasets, Windows Storage Spaces.
+- HPFS was checked on a volume filled by the Linux kernel; BeFS, QNX4 and QNX6 on volumes
+  built for the test and read by the Linux kernel; ReFS only on volumes built from the
+  documentation. DTFS, the compressed file system of SCO, is not read: its format is not
+  documented, and a test image would be welcome.
+- Encrypted QCOW2 images were checked on images made by QEMU; encrypted DMG and VDI images
+  only on images built for the test. Encrypted VMDK images and sparse bundles are not read.
+- Created images were checked with QEMU and libewf, not with Hyper-V, VirtualBox or EnCase.
+- Writing an image was checked in a file that stood for a disk, not on a real disk yet:
+  start with a USB stick that does not matter. Copying a failing disk was checked on
+  simulated failures, and unmounting not yet on a real Mac nor on a real Windows PC.
+- Exploring, extracting and editing never write to a disk of the computer; only "Repair
+  the disk" and "Write this image to a disk" do, on request and after confirmation.
 - ext and NTFS enlargement was checked with e2fsck and ntfs-3g on file systems
   made by mkfs and mkntfs, not on the disk of a real Windows PC.
 

@@ -57,6 +57,16 @@ test/     gen.py fabrique de petites images de disque SCO au contenu fictif
           des données ou une table valable (paquet gdisk)
           MountTest.java lit un disque entier par les serveurs NFS et WebDAV, compare chaque
           fichier à une lecture directe et vérifie que les écritures sont refusées
+          RescueTest.java copie un disque qui a des secteurs morts, capricieux ou qui se
+          débranche, avec arrêts et reprises, et vérifie que seuls les secteurs morts manquent
+          WriteTest.java écrit une image « sur un disque » (un fichier qui en tient lieu) et
+          vérifie les refus ; il n'écrit jamais sur un disque
+          FormatTest.java écrit chaque format de sortie pour plusieurs tailles de disque ;
+          les images se contrôlent ensuite avec qemu-img, gzip et ewfverify
+          anciens_systemes.py fabrique des volumes HPFS (vide), BeFS, QNX4 et QNX6
+          gen_refs.py fabrique des volumes ReFS 3 d'après la documentation du format
+          disques_multiples.sh crée dans une machine Linux des RAID md, groupes LVM, volumes
+          Btrfs et réserves ZFS sur plusieurs disques, avec l'empreinte de leurs fichiers
 docs/     ces notes et les captures du README
 
 Le programme n'utilise aucune bibliothèque extérieure : un JDK suffit pour le compiler.
@@ -87,6 +97,10 @@ Rôle des fichiers de src/ :
     Lang.java        langue du programme : choix (option, menu, langue du système),
                      lecture de lang_xx.txt, traduction des textes
 
+    Input.java       fichier ou disque à lire, y compris une image rangée dans un disque
+    Inner.java       image rangée dans une autre : accès à ses morceaux et à son parent
+    Joined.java      plusieurs disques vus comme un seul long espace d'adresses
+
     Bin.java         lecture des nombres et des textes dans les blocs du disque
     FileSystem.java  ce que tout lecteur de système de fichiers doit savoir faire
     Entry.java       un fichier, un dossier ou un lien, avec ses droits et ses dates
@@ -99,9 +113,13 @@ Rôle des fichiers de src/ :
     Disk.java        tables de partitions MBR et GPT, table des divisions SCO, noms, liens,
                      enregistrement des modifications, choix du lecteur de chaque partition
     Schemes.java     autres tables : Apple, BSD, Sun, Solaris x86, SGI, Amiga, Atari,
-                     RAID md en miroir
-    Lvm.java         volumes LVM2 : linéaires, en bandes, en miroir, RAID 1, volumes légers
-                     et leurs instantanés
+                     membres d'un RAID md
+    Groups.java      disques qui vont ensemble (RAID, LVM, Btrfs, ZFS, disques dynamiques) :
+                     reconnaissance et recherche des autres images dans le dossier
+    Raid.java        RAID md linéaire, 0, 1, 4, 5, 6 et 10, disques manquants recalculés
+    Ldm.java         disques dynamiques de Windows (LDM)
+    Lvm.java         volumes LVM2 : linéaires, en bandes, en miroir, RAID 1, 5, 6 et 10,
+                     volumes légers et leurs instantanés, sur un ou plusieurs disques
     Systems.java     système installé sur une partition (registre de Windows, os-release...)
                      et points de montage de /etc/fstab
     Diagnostic.java  examen d'un disque : liste de points avec leur gravité et la fonction
@@ -121,6 +139,12 @@ Rôle des fichiers de src/ :
                      liens gardés à l'intérieur du disque, lecture anticipée des fichiers
     NfsServer.java   serveur NFS version 3 en lecture seule, sur 127.0.0.1 (macOS)
     DavServer.java   serveur WebDAV en lecture seule, sur 127.0.0.1 (Windows, Linux)
+    Mounts.java      partitions montées par l'ordinateur : liste, démontage, remontage
+    DiskWriter.java  écriture d'une image sur un disque : refus, effacement de l'ancienne
+                     table, écriture, relecture, secteur de démarrage en dernier
+    DiskWriteHelper.java  la même écriture en administrateur, sans fenêtre
+    Rescue.java      copie d'un disque en mauvais état, en plusieurs passages, avec reprise
+                     (fichier de suivi au format de GNU ddrescue)
     Repair.java      réparation d'un disque de l'ordinateur : plan (table MBR ou GPT,
                      amorces et superblocs de secours, vérification fsck du système de
                      fichiers), image de secours, démontage, écriture, restauration
@@ -141,6 +165,14 @@ Rôle des fichiers de src/ :
     CarvedFs.java    fichiers retrouvés présentés comme une partition
     Deleted.java     fichiers effacés encore décrits par NTFS, FAT ou exFAT : nom, dossier,
                      date, contenu en partie repris ou non
+    ExtDeleted.java  fichiers effacés d'ext3 et ext4, retrouvés par les anciennes copies que
+                     garde le journal
+    Vss.java         versions précédentes de Windows (clichés instantanés de NTFS)
+    Compare.java     différences entre deux disques
+    ContentSearch.java, Matcher.java  recherche d'un texte ou d'octets dans les fichiers
+    Usage.java       place occupée par dossier, plus gros fichiers, fichiers en double
+    Integrity.java   contrôle d'un fichier : intact, structure correcte ou abîmé
+    Sorting.java     contrôle de tout un disque et extraction triée par résultat
     Codecs.java      décompresseurs : zlib, bzip2, ADC, LZVN, LZFSE, LZ4, LZO, LZMA,
                      LZMA2, XZ
     Wof.java         fichiers « Compact OS » de Windows : XPRESS et LZX
@@ -156,6 +188,7 @@ Rôle des fichiers de src/ :
     Luks.java        volumes LUKS 1 et 2 : en-tête et sa copie, mots de passe, fichier de clé
     Kdf.java         calcul des clés de LUKS : PBKDF2, BLAKE2b, Argon2i et Argon2id (dans un
                      second Java quand la mémoire du premier ne suffit pas)
+    Secret.java      images chiffrées : DMG, VDI, demande du mot de passe
     Json.java        lecture du JSON de l'en-tête LUKS 2
     LockedFs.java    volume chiffré encore verrouillé (BitLocker, LUKS, APFS)
     VolumeCipher.java  déchiffrement des secteurs : AES-XTS, AES-CBC, diffuseur Elephant
@@ -164,7 +197,14 @@ Rôle des fichiers de src/ :
                      impose le second, pour l'essayer)
     UfsFs.java       UFS1, UFS2
     XfsFs.java       XFS v4 et v5
-    BtrfsFs.java     Btrfs (un disque, compression, sous-volumes)
+    BtrfsFs.java     Btrfs (un ou plusieurs disques, compression, sous-volumes)
+    ZfsFs.java       ZFS : réserve, miroirs et RAID-Z, jeux de données, zvols
+    RefsFs.java      ReFS 3 (écrit d'après la documentation)
+    Runs.java        base commune des quatre suivants et de ReFS : fichiers faits de morceaux
+    HpfsFs.java      HPFS (OS/2)
+    BeFs.java        BeFS (BeOS, Haiku)
+    Qnx4Fs.java      QNX4
+    Qnx6Fs.java      QNX6 (Power-Safe)
     F2fs.java        F2FS (données dans l'inode, compression)
     JfsFs.java       JFS (Linux, OS/2)
     ReiserFs.java    ReiserFS 3.5 et 3.6
@@ -176,6 +216,7 @@ Rôle des fichiers de src/ :
     Export.java      enregistrement du disque dans une nouvelle image (.vmdk ou .img)
     Imager.java      image d'un disque ou d'une partition, conversion : écriture VMDK, VHD et
                      VDI dynamiques et image brute, secteurs illisibles, relecture de contrôle
+    MoreSinks.java   écriture des autres formats : QCOW2, VHDX, E01, IMG.GZ, morceaux de 4 Go
     PartitionFinder.java  partitions perdues : signatures de début de partition, copies de
                      secours (NTFS, FAT32, exFAT, ext, HFS+, Btrfs), recherche rapide ou approfondie
     Editor.java      ajout de fichiers et de dossiers de l'ordinateur dans une partition
@@ -197,12 +238,30 @@ Rôle des fichiers de src/ :
     Extractor.java   extraction, noms adaptés, liste CSV
     Gui.java         fenêtre principale (barre d'outils, chemin, recherche, liste et
                      icônes, glisser-déposer, coup d'œil)
+    ToolWindow.java  base des fenêtres du menu Outils : avancement, tableau, enregistrement
+    CompareWindow.java, SearchWindow.java, UsageWindow.java, CheckWindow.java,
+    RescueWindow.java, WriteWindow.java, AssembleDialog.java  ces fenêtres
     Viewer.java      aperçu des fichiers : images, sons WAV et AIFF, texte, hexadécimal ;
                      PDF et vidéos ouverts dans le programme de l'ordinateur
     Icons.java       icônes dessinées (dossiers, types de fichiers, boutons)
     Widgets.java     interrupteur, boutons de barre d'outils, barre de chemin
     Theme.java       couleurs claires ou sombres (mode sombre de macOS)
     Main.java        ligne de commande
+    Commands.java    commandes ajoutées : comparer, chercher, place, controler, versions,
+                     sauver, ecrire, demonter
+
+Descriptions de formats et projets qui ont servi de référence (aucun code n'en est repris) :
+
+    versions précédentes   documentation de libvshadow (Joachim Metz)
+    disques dynamiques     dissect.volume (Fox-IT) et libldm, images d'essai de Windows
+    images chiffrées       documentation de QEMU ; vecteurs d'essai de hashcat pour
+                           VirtualBox ; format encrcdsa des DMG
+    fichier de suivi       manuel de GNU ddrescue
+    RAID, LVM, Btrfs       sources et documentation du noyau Linux, essais avec mdadm et LVM
+    ZFS                    « ZFS On-Disk Specification » et OpenZFS
+    ReFS                   documentation de libfsrefs (Joachim Metz) et ReFS Forensics
+                           Reference (projet forefst, xbpt.gitlab.io/forefst)
+    HPFS, BeFS, QNX4, QNX6 pilotes du noyau Linux, qui ont relu ou rempli les volumes d'essai
 
 Images de test :
 

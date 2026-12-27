@@ -17,6 +17,11 @@ final class MoreFs {
         if (fs == null) fs = F2fs.probe(img, start, bytes);
         if (fs == null) fs = AmigaFs.probe(img, start, bytes);
         if (fs == null) fs = MinixFs.probe(img, start, bytes);
+        if (fs == null) fs = HpfsFs.probe(img, start, bytes);
+        if (fs == null) fs = BeFs.probe(img, start, bytes);
+        if (fs == null) fs = Qnx4Fs.probe(img, start, bytes);
+        if (fs == null) fs = Qnx6Fs.probe(img, start, bytes);
+        if (fs == null) fs = RefsFs.probe(img, start, bytes, null);
         return fs;
     }
 }

@@ -13,13 +13,16 @@ VMware ESXi.
 Il sert aussi au dépannage : diagnostic du disque, recherche des fichiers effacés
 (avec leur nom quand c'est possible), recherche des partitions perdues (partition
 supprimée, table de partitions effacée ou abîmée), copie d'un disque ou d'une
-partition dans un fichier image, conversion d'une image d'un format à un autre.
+partition dans un fichier image, copie d'un disque en mauvais état, conversion d'une
+image d'un format à un autre. Le menu Outils compare deux disques, cherche dans le
+contenu des fichiers, montre ce qui occupe la place, sépare les fichiers intacts des
+fichiers abîmés et assemble les disques d'un RAID.
 
 Par défaut, l'image est ouverte en lecture seule. Elle n'est modifiée que si vous
 activez l'interrupteur « Modification » puis enregistrez vos modifications. Un disque
-de l'ordinateur n'est jamais modifié par cette édition ; seule la commande « Réparer
-le disque » peut y écrire, à la demande et après confirmation (voir « Réparer un
-disque de l'ordinateur »).
+de l'ordinateur n'est jamais modifié par cette édition. Seules les commandes « Réparer
+le disque » et « Écrire cette image sur un disque » peuvent y écrire, à la demande et
+après confirmation.
 
 Il faut Java 8 ou plus récent. Windows, macOS et Linux. Le programme tient en un
 seul fichier, DiskImageExplorer.jar, sans bibliothèque à installer en plus.
@@ -144,7 +147,18 @@ Une image compressée est d'abord décompressée dans un fichier temporaire, sup
 la fermeture : il faut la place de l'image entière sur le disque (les zones vides
 n'en prennent pas). Dans une archive ZIP, la plus grande image de disque est ouverte.
 
-Les images DMG chiffrées ne sont pas lues.
+Images chiffrées : le mot de passe est demandé à l'ouverture, et rien n'en est gardé.
+Sont lues les images DMG chiffrées en AES 128 ou 256 bits (Utilitaire de disque), les
+QCOW2 chiffrées (LUKS, et l'ancien chiffrement AES) et les VDI chiffrées par VirtualBox.
+En ligne de commande, le mot de passe est demandé au clavier ou donné par
+--mot-de-passe. Avec l'ancien chiffrement AES de QCOW2, rien ne permet de savoir si le
+mot de passe est juste : un mot de passe faux donne un disque non reconnu.
+
+Image dans l'image : quand le disque ouvert contient lui-même des images de disque (les
+machines virtuelles d'un PC, une sauvegarde...), un double clic sur l'une d'elles l'ouvre
+sans l'extraire. Le chemin en haut de la fenêtre garde le premier disque : cliquer sur
+son nom pour y revenir. Une image ouverte ainsi est en lecture seule. En ligne de
+commande, elle s'écrit image::partition:/chemin/de/l_image.
 
 
 Disques de l'ordinateur
@@ -162,14 +176,45 @@ SCO branché par un adaptateur USB.
   programme. Sous Windows, le programme se relance en administrateur (Windows
   demande l'autorisation) et une nouvelle fenêtre s'ouvre sur le disque.
 - En exploration, extraction et édition, les disques de l'ordinateur ne sont jamais
-  modifiés. Seule la commande « Réparer le disque » y écrit, à la demande et après
-  confirmation (voir « Réparer un disque de l'ordinateur »). Le bouton Créer image
-  copie le disque entier, ou une seule partition, dans un fichier image (voir « Créer
-  une image, convertir »).
+  modifiés. Seules y écrivent les commandes « Réparer le disque » (voir « Réparer un
+  disque de l'ordinateur ») et « Écrire cette image sur un disque », à la demande et
+  après confirmation. Le bouton Créer image copie le disque entier, ou une seule
+  partition, dans un fichier image (voir « Créer une image, convertir »).
 - Le disque peut rester monté : il est lu tel qu'il est au moment de la lecture.
+- Le bouton « Démonter » de cette liste retire du Finder ou de l'Explorateur les
+  partitions que l'ordinateur a montées sur le disque choisi, sans l'éjecter ; le
+  bouton devient alors « Remonter ». C'est utile avant de copier un disque ou d'écrire
+  dessus. Le disque du système, et celui d'où le programme est lancé, ne peuvent pas
+  être démontés. En ligne de commande : « demonter disque ».
 - En ligne de commande, « disques » donne la liste et le chemin de chaque disque, à
   utiliser comme une image : /dev/rdisk2 sous macOS, \\.\PhysicalDrive1 sous Windows,
   /dev/sdb sous Linux.
+
+
+Plusieurs disques à la fois : RAID, LVM, Btrfs, ZFS, disques dynamiques
+-----------------------------------------------------------------------
+Un RAID, un groupe LVM, un volume Btrfs, une réserve ZFS ou un volume dynamique de
+Windows peuvent s'étendre sur plusieurs disques. Le programme les reconnaît à
+l'ouverture de l'un d'eux. Si les images des autres disques sont dans le même dossier,
+il les ajoute de lui-même, dans le bon ordre, quel que soit leur nom. Sinon, il propose de
+les indiquer ; menu Outils, « Assembler plusieurs disques » fait la même chose à tout
+moment, avec des images ou des disques branchés à l'ordinateur. Rien n'y est écrit.
+
+Pris en charge :
+- RAID logiciel Linux (md, NAS Synology et QNAP compris quand ils l'utilisent) : linéaire,
+  RAID 0, 1, 4, 5, 6 et 10, dans toutes leurs dispositions ;
+- LVM : volumes linéaires, en bandes, en miroir, RAID 1, 5, 6 et 10 ;
+- Btrfs : single, dup, raid0, raid1, raid1c3, raid1c4, raid10, raid5 et raid6 ;
+- ZFS : disque seul, miroir, RAID-Z1, Z2 et Z3, et réserves faites de plusieurs groupes ;
+- disques dynamiques de Windows : volumes simples, fractionnés, agrégés par bandes, en
+  miroir et RAID 5.
+
+S'il manque un disque (deux pour RAID 6, RAID-Z2..., trois pour RAID-Z3), ce qu'il
+contenait est calculé à partir des autres, et les fichiers se lisent normalement. Quand il
+en manque trop, la fiche du disque dit combien il en faut.
+
+En ligne de commande, les disques d'un même dossier sont trouvés seuls ; pour en désigner
+d'autres, ajouter --avec IMAGE, une fois par disque.
 
 
 Tables de partitions
@@ -186,10 +231,11 @@ Tables de partitions
 - SGI (IRIX, volume header) ;
 - Amiga (Rigid Disk Block) ;
 - Atari (AHDI, avec partitions étendues) ;
-- volumes logiques LVM2 : linéaires, en bandes, en miroir (une copie suffit), légers
-  (« thin », utilisés par Proxmox) avec leurs instantanés ; un groupe étendu sur deux
-  partitions du même disque est réuni ;
-- RAID logiciel Linux (md) en miroir (RAID 1) : un disque du miroir suffit ;
+- volumes logiques LVM2 : linéaires, en bandes, en miroir (une copie suffit), RAID,
+  légers (« thin », utilisés par Proxmox) avec leurs instantanés, sur une ou plusieurs
+  partitions, sur un ou plusieurs disques ;
+- RAID logiciel Linux (md) ; pour un RAID 1, un seul disque du miroir suffit ;
+- disques dynamiques de Windows (LDM), sur table MBR ou GPT ;
 - conteneur APFS : chaque volume devient une partition ;
 - gestionnaire de volumes de VMware ESXi (LVM de VMFS), sur un seul disque ;
 - partition Unix de SCO (type 0x63), découpée en divisions par la table « divvy »
@@ -230,9 +276,19 @@ APFS (macOS 10.13 et suivants)   oui      non
   mot de passe
 UFS1, UFS2 (BSD, Solaris)        oui      non
 XFS (v4 et v5)                   oui      non
-Btrfs (un seul disque,           oui      non
+Btrfs (un ou plusieurs disques,  oui      non
   compression zlib, LZO, zstd,
   sous-volumes)
+ZFS (un ou plusieurs disques,    oui      non
+  compression LZ4, zstd, gzip,
+  LZJB, ZLE ; chaque jeu de
+  données est une partition,
+  chaque zvol un disque)
+ReFS 3 (Windows Server, « Dev    oui (1)  non
+  Drive » de Windows 11)
+HPFS (OS/2, Windows NT 3 et 4)   oui      non
+BeFS (BeOS, Haiku)               oui      non
+QNX4 et QNX6 (Power-Safe)        oui      non
 F2FS (Android, cartes mémoire),  oui      non
   compression LZO, LZ4, zstd
 JFS (Linux, OS/2)                oui      non
@@ -249,11 +305,15 @@ ISO 9660, Joliet, Rock Ridge     oui      non
 UDF 1.02 à 2.60                  oui      non
 Piste audio de CD                oui      non (lue comme un fichier WAV)
 
+(1) La lecture de ReFS a été écrite d'après la documentation du format et n'a pas encore
+    été essayée sur un vrai volume. Chaque page lue est vérifiée par sa somme de
+    contrôle : en cas de désaccord, le volume est refusé plutôt que lu de travers.
+
 Volumes chiffrés lus avec leur mot de passe ou leur clé : BitLocker, APFS, LUKS
 (voir plus bas).
 
-Reconnus mais non lus (la partition est affichée avec son type) : swap Linux, ReFS,
-ZFS, EROFS, NILFS2, VMFS réparti sur plusieurs disques.
+Reconnus mais non lus (la partition est affichée avec son type) : swap Linux, ReFS 1
+(Windows 8, Server 2012), EROFS, NILFS2, VMFS réparti sur plusieurs disques.
 
 
 Utilisation
@@ -378,6 +438,47 @@ En ligne de commande : java -jar DiskImageExplorer.jar monter image [partition] 
 est démonté quand on appuie sur Entrée.
 
 
+Outils : comparer, chercher, place occupée, contrôler
+-----------------------------------------------------
+Ces commandes sont dans le menu Outils. Chacune ouvre sa propre fenêtre, qui peut rester
+ouverte à côté du disque. Elles ne modifient rien. Leur résultat s'enregistre dans un
+fichier CSV, et un double clic sur une ligne montre le fichier dans la fenêtre principale.
+
+Comparer avec une autre image : donne les fichiers ajoutés, supprimés, modifiés, déplacés
+ou renommés entre le disque ouvert et une autre image, partition par partition ou en
+entier. Utile pour savoir ce qu'une installation ou une mise à jour a changé. Les fichiers
+de même taille et de même date sont relus pour vérifier leur contenu ; décocher l'option
+va plus vite. Les fichiers choisis s'extraient des deux côtés à la fois, pour les ouvrir
+côte à côte. Une partition illisible est comparée secteur par secteur.
+
+Chercher dans le contenu : cherche un texte ou une suite d'octets (55 AA, ou 4D 5A ?? 00)
+dans les fichiers. Le texte est cherché dans tous les codages courants, et à l'intérieur
+des documents Office et des archives ZIP. On peut se limiter à une partition, à un
+dossier ou à certains noms (*.txt). « Le disque brut » cherche dans tous les secteurs,
+fichiers effacés compris.
+
+Place occupée et fichiers en double : la place prise par chaque dossier, les plus gros
+fichiers, et les fichiers au contenu identique avec la place qu'ils occupent pour rien.
+
+Contrôler les fichiers : dit quels fichiers sont intacts et lesquels sont abîmés, surtout
+utile après une récupération de fichiers effacés. Chaque photo est décodée, chaque
+archive, document Office et PDF est décompressé, chaque somme de contrôle recalculée. Quatre
+résultats sont possibles : intact, structure correcte (le format n'a pas de somme de
+contrôle), abîmé, non vérifiable. « Extraire la liste, triée » copie les fichiers dans un
+dossier par résultat.
+
+
+Versions précédentes de Windows
+-------------------------------
+Windows garde, avec ses points de restauration, l'état passé de ses disques NTFS. Menu
+Outils, « Versions précédentes de Windows » ajoute chacun de ces états à la liste de
+gauche, avec sa date : on y retrouve un fichier effacé ou modifié depuis, avec son nom et
+son contenu d'alors. Windows supprime ces états quand la place manque ou quand la
+protection du système est désactivée ; il n'y en a donc pas toujours. En ligne de
+commande : « versions image » les énumère, et --versions, ajouté à une autre commande, les
+rend lisibles comme des partitions.
+
+
 Diagnostic du disque
 --------------------
 À l'ouverture d'une image, le programme l'examine sans faire attendre. Le résultat
@@ -465,7 +566,8 @@ Ce qui ne se déverrouille pas ici :
 - les volumes d'iPhone et d'iPad, où chaque fichier a sa propre clé ;
 - un volume APFS dont le chiffrement ou le déchiffrement était en cours ;
 - un volume LUKS chiffré avec Serpent, Twofish ou Camellia, ou par le disque lui-même
-  (OPAL), et les images DMG chiffrées.
+  (OPAL) ;
+- un jeu de données ZFS chiffré.
 
 
 Retrouver des fichiers effacés
@@ -475,13 +577,16 @@ réutilisée. Le bouton Récupérer, puis « Rechercher des fichiers effacés »
 dans le menu Fichier), les cherche de deux façons, sur une image comme sur un disque
 de l'ordinateur.
 
-1. Par le système de fichiers, en quelques secondes : NTFS, FAT et exFAT gardent la
+1. Par le système de fichiers, en quelques secondes. NTFS, FAT et exFAT gardent la
    description d'un fichier effacé tant que sa place dans la table ou le dossier n'est
    pas reprise. Ces fichiers reviennent avec leur nom, leur dossier et leur date, sous
    « Fichiers effacés de p1 ». Ceux dont une partie du contenu a été reprise par un autre
    fichier sont rangés à part, dans « en partie écrasés ». En FAT, l'ordre des morceaux
    est perdu : un fichier qui était fragmenté peut ressortir abîmé, et la première
    lettre d'un nom court est remplacée par _ quand elle ne peut pas être retrouvée.
+   En ext3 et ext4 (Linux), l'effacement vide la description du fichier, mais le journal
+   en garde souvent une copie ancienne : les fichiers effacés récemment reviennent ainsi
+   avec leur nom. Plus le disque a servi depuis, moins il en reste.
 2. Par leur contenu, comme le fait PhotoRec : le programme parcourt les zones libres et
    reconnaît le début des fichiers. Les noms sont perdus. Un fichier déjà retrouvé avec
    son nom n'est pas donné une seconde fois.
@@ -554,9 +659,9 @@ Deux recherches :
   complète du disque et retrouve aussi une partition placée à un endroit inhabituel.
 
 Ce qui est reconnu : NTFS, exFAT, FAT12, FAT16, FAT32, ext2, ext3, ext4, HFS, HFS+,
-APFS, XFS, Btrfs, F2FS, JFS, ReiserFS, UFS, SquashFS, VMFS, HTFS et EAFS de SCO,
+APFS, XFS, Btrfs, F2FS, JFS, ReiserFS, UFS, SquashFS, VMFS, HTFS et EAFS de SCO, ReFS,
 volumes LVM2, volumes chiffrés BitLocker et LUKS, et, sans pouvoir en lire le contenu,
-swap Linux et ReFS. Un candidat n'est retenu que si son dossier racine se lit vraiment,
+swap Linux. Un candidat n'est retenu que si son dossier racine se lit vraiment,
 ce qui écarte les fausses pistes.
 
 Quand le début d'une partition est détruit (secteur d'amorce ou superbloc écrasé),
@@ -630,8 +735,8 @@ secours »). Ne formatez pas la partition comme Windows le propose : le formatag
 secours est elle aussi abîmée ne se répare pas ainsi ; ses fichiers restent
 récupérables avec « Rechercher des fichiers effacés ».
 
-ATTENTION. C'est la seule fonction qui écrit sur un disque de l'ordinateur, et une
-écriture sur un disque est irréversible : une erreur peut détruire des données.
+ATTENTION. Cette fonction écrit sur un disque de l'ordinateur, et une écriture sur un
+disque est irréversible : une erreur peut détruire des données.
 Trois protections s'appliquent toujours.
 
 - Démontage : les partitions du disque sont démontées avant l'écriture. Fermez ce
@@ -682,16 +787,25 @@ VMDK (par défaut)   .vmdk      non stockées      VMware, VirtualBox, QEMU, 7-Z
 VHD dynamique       .vhd       non stockées      Windows (montage direct), Hyper-V,
                                                  VirtualBox, QEMU
 VDI dynamique       .vdi       non stockées      VirtualBox, QEMU
+QCOW2               .qcow2     non stockées      QEMU, Proxmox, virt-manager
+VHDX dynamique      .vhdx      non stockées      Hyper-V, Windows 8 et suivants (montage
+                                                 direct), QEMU ; jusqu'à 64 To
 Image brute         .img       fichier creux (1) dd, balenaEtcher, Raspberry Pi Imager,
                                                  Utilitaire de disque, tous les outils
+Image brute         .img.gz    compressées       balenaEtcher, Raspberry Pi Imager, ou
+  compressée                                     après décompression, tous les outils
+EnCase E01          .E01       compressées       outils d'analyse de disque (Autopsy, FTK,
+                                                 X-Ways...) ; sommes de contrôle incluses
+Morceaux de 4 Go    .001 .002  stockées          tous les outils, une fois réunis ; pour
+                                                 une destination en FAT32
 (1) les zones vides ne prennent pas de place si le disque de destination gère les
     fichiers creux (APFS, NTFS, ext4) ; sur exFAT ou FAT32, le fichier occupe la
     taille entière du disque copié.
 
-Les trois premiers formats ne stockent que les blocs qui contiennent des données :
+VMDK, VHD, VDI, QCOW2 et VHDX ne stockent que les blocs qui contiennent des données :
 une clé de 64 Go à moitié vide donne un fichier d'une trentaine de gigaoctets. Le
 contenu rendu reste identique à l'original, octet pour octet, zones vides
-comprises. VMDK et VHD sont limités à 2040 Go ; au-delà, VDI est proposé.
+comprises. VMDK et VHD sont limités à 2040 Go ; au-delà, VDI, QCOW2 ou VHDX conviennent.
 
 Options :
 - « Ne pas copier l'espace libre » : pour les partitions FAT, exFAT, NTFS et ext,
@@ -702,16 +816,61 @@ Options :
 - « Relire l'image après l'écriture » : l'image écrite est rouverte et relue en
   entier, et son contenu est comparé à ce qui a été copié. Cochée par défaut.
 
-Un secteur illisible du disque source (disque en fin de vie) n'arrête pas la
-copie : il est remplacé par des zéros, et le bilan donne le nombre de zones
-touchées. Si la source ne répond plus du tout (disque débranché), la copie
+Un secteur illisible du disque source n'arrête pas la copie : il est remplacé par des
+zéros, et le bilan donne le nombre de zones touchées. Pour un disque en fin de vie,
+préférer « Copier un disque en mauvais état » (ci-dessous). Si la source ne répond plus du tout (disque débranché), la copie
 s'arrête et le fichier incomplet est supprimé. Le bilan donne aussi l'empreinte
 MD5 du contenu copié.
 
-Remettre une image sur un disque : le programme n'écrit jamais sur un disque de
-l'ordinateur. Une image brute .img se réécrit avec dd, balenaEtcher, Raspberry Pi
-Imager ou Win32 Disk Imager. Une image VMDK, VHD ou VDI se convertit d'abord en
-image brute avec ce même bouton (l'ouvrir, Créer image, format IMG).
+Remettre une image sur un disque : voir « Écrire une image sur un disque ».
+
+
+Copier un disque en mauvais état
+--------------------------------
+Un disque qui a des secteurs illisibles, qui se bloque ou se déconnecte peut s'arrêter
+définitivement à tout moment. Menu Outils, « Copier un disque en mauvais état » en tire
+d'abord tout ce qui se lit bien :
+
+1. les parties saines, en sautant de plus en plus loin dès qu'une lecture échoue ;
+2. ce qui a été sauté, en partant de la fin ;
+3. le contour des zones abîmées, puis ces zones secteur par secteur ;
+4. si on l'a demandé, des essais supplémentaires sur les secteurs qui résistent.
+
+La fenêtre montre le disque entier et l'état de chaque zone. La copie peut être arrêtée et
+reprise plus tard, même après une panne ou un débranchement : son avancement est noté
+dans un fichier .map à côté de l'image. Choisir le même disque et la même image pour
+continuer. Ce fichier suit le format de GNU ddrescue, qui peut donc continuer une copie
+commencée ici, et l'inverse. Le disque n'est jamais modifié.
+
+L'image obtenue est une image brute (.img). Les fichiers se cherchent ensuite dans cette
+image, sans plus solliciter le disque. Si le disque se bloque : le débrancher, le laisser
+refroidir, le rebrancher, puis reprendre.
+
+
+Écrire une image sur un disque
+------------------------------
+Menu Outils, « Écrire cette image sur un disque » copie l'image ouverte sur une clé USB,
+une carte mémoire ou un disque externe, pour le faire démarrer ou remettre une sauvegarde
+en place. Tous les formats lus conviennent : une image VMDK, VDI, E01... est convertie au
+passage.
+
+ATTENTION. Tout ce que contient le disque choisi est effacé, sans retour possible. Les
+protections :
+- seuls les disques externes sont proposés ; les disques internes demandent une case
+  à cocher, et le disque du système est toujours refusé ;
+- le disque qui contient l'image, ou d'où le programme est lancé, est refusé, comme un
+  disque trop petit ;
+- la fenêtre montre le contenu actuel du disque et propose d'en garder d'abord une image
+  compressée ;
+- il faut taper le nom du disque (disk4, sdb, PhysicalDrive2), puis confirmer une
+  dernière fois ;
+- juste avant d'écrire, le programme vérifie que c'est toujours le même disque qui
+  est branché.
+
+Les partitions du disque sont démontées, l'image est écrite, puis relue et comparée. Le
+secteur de démarrage est écrit en dernier : une écriture interrompue ne laisse pas un
+disque qui semble bon. Les droits d'administrateur sont demandés, comme pour réparer.
+Si l'image est plus petite que le disque, le reste de la place est inutilisé.
 
 
 Agrandir un disque virtuel
@@ -808,7 +967,17 @@ java -jar DiskImageExplorer.jar outils
 java -jar DiskImageExplorer.jar recuperer image dossier [partition] [--tout]
 java -jar DiskImageExplorer.jar partitions image [--approfondi]
 java -jar DiskImageExplorer.jar image source destination [--partition nom]
-     [--format vmdk|vhd|vdi|img] [--sans-espace-libre] [--sans-verification]
+     [--format vmdk|vhd|vdi|qcow2|vhdx|img|img.gz|e01|001] [--sans-espace-libre]
+     [--sans-verification]
+java -jar DiskImageExplorer.jar sauver disque copie.img [--essais 3]
+java -jar DiskImageExplorer.jar comparer image1 image2 [partition1 [partition2]]
+     [--rapide] [--sortie fichier.csv]
+java -jar DiskImageExplorer.jar chercher image texte [partition [dossier]] [--octets]
+     [--casse] [--nom *.txt] [--brut]
+java -jar DiskImageExplorer.jar place image [partition [dossier]] [--doublons]
+java -jar DiskImageExplorer.jar controler image [partition [dossier]] [--sortie fichier.csv]
+java -jar DiskImageExplorer.jar versions image
+java -jar DiskImageExplorer.jar demonter disque
 java -jar DiskImageExplorer.jar info image
 java -jar DiskImageExplorer.jar diagnostic image
 java -jar DiskImageExplorer.jar monter image [partition]
@@ -825,11 +994,20 @@ java -jar DiskImageExplorer.jar reparer disque --confirmer disque [--sauvegarde 
 java -jar DiskImageExplorer.jar reparer image --confirmer image [--sortie nouvelle_image] [--sauvegarde fichier.bin]
 java -jar DiskImageExplorer.jar restaurer fichier.bin
 
+Écrire une image sur un disque (efface tout ce qu'il contient) :
+java -jar DiskImageExplorer.jar ecrire image disque
+java -jar DiskImageExplorer.jar ecrire image disque --confirmer nom_du_disque
+     [--sans-verification]
+
 Agrandir un disque virtuel (nouvelle image, l'original n'est pas modifié) :
 java -jar DiskImageExplorer.jar agrandir image nouvelle_image --taille 40G [--agrandir-partition]
-     [--format vmdk|vhd|vdi|img]
+     [--format vmdk|vhd|vdi|qcow2|vhdx|img|img.gz|e01|001]
 
-Volume chiffré (BitLocker, LUKS, APFS) : ajouter à la commande --demander-mot-de-passe
+RAID et volumes sur plusieurs disques : ajouter --avec IMAGE pour chaque autre disque ;
+sans cette option, ils sont cherchés dans le dossier de l'image.
+Versions précédentes de Windows : --versions les ajoute à la commande.
+
+Volume chiffré (BitLocker, LUKS, APFS) ou image chiffrée : ajouter à la commande --demander-mot-de-passe
 (la saisie est demandée au clavier, sans s'afficher), --mot-de-passe MOTDEPASSE (plus
 simple dans un script, mais visible dans l'historique des commandes) ou, pour
 BitLocker et LUKS, --fichier-cle fichier (--cle-bek est le même). La clé de
@@ -842,6 +1020,13 @@ java -jar DiskImageExplorer.jar nouveau-dossier image partition chemin
 java -jar DiskImageExplorer.jar supprimer image partition chemin
 java -jar DiskImageExplorer.jar renommer image partition chemin nouveau_nom
 java -jar DiskImageExplorer.jar enregistrer-sous image nouvelle_image.vmdk
+
+« ecrire » sans --confirmer montre seulement ce qui serait fait.
+
+« sauver » copie un disque en mauvais état ; la même commande reprend une copie arrêtée.
+
+« chercher » avec --octets attend une suite d'octets en hexadécimal (55AA ou 4D5A??00) ;
+--brut cherche dans tout le disque, fichiers effacés compris.
 
 « recuperer » copie les fichiers effacés retrouvés dans le dossier : d'abord ceux qui
 reviennent avec leur nom, dans un sous-dossier par partition et leur arborescence,
@@ -888,6 +1073,11 @@ java -jar DiskImageExplorer.jar extraire cle.img C:\extraction perdue1 --partiti
 java -jar DiskImageExplorer.jar image /dev/rdisk2 cle.vmdk
 java -jar DiskImageExplorer.jar image /dev/rdisk2 systeme.vhd --partition p2
 java -jar DiskImageExplorer.jar image disque.dmg disque.img
+java -jar DiskImageExplorer.jar sauver /dev/rdisk2 vieux_disque.img
+java -jar DiskImageExplorer.jar info nas1.img --avec nas2.img --avec nas3.img
+java -jar DiskImageExplorer.jar chercher disque.vmdk "numéro de série" p1 /Documents
+java -jar DiskImageExplorer.jar comparer avant.vdi apres.vdi --sortie changements.csv
+java -jar DiskImageExplorer.jar ls pc.img::p2:/VM/linux.qcow2 p1 /home
 
 
 Limites connues
@@ -901,18 +1091,24 @@ Limites connues
   recherche rapide (il reste valide, e2fsck peut le reconstruire).
 - Agrandissement ext et NTFS : vérifié avec e2fsck et ntfs-3g sur des systèmes de
   fichiers créés par mkfs et mkntfs, pas sur le disque d'un vrai PC Windows.
-- Création d'image : pas de format compressé, pas de découpage en plusieurs
-  fichiers (une image brute de plus de 4 Go ne tient pas sur une destination en
-  FAT32), pas d'écriture d'une image vers un disque. Les formats VHD et VDI écrits
-  ont été vérifiés avec QEMU, pas avec Hyper-V ni VirtualBox.
+- Création d'image : VHD, VDI, QCOW2 et VHDX ont été vérifiés avec QEMU, E01 avec libewf,
+  pas avec Hyper-V, VirtualBox ni EnCase.
+- Écriture d'une image sur un disque : l'écriture, la relecture et les refus ont été
+  essayés dans un fichier qui tenait lieu de disque, pas encore sur un vrai disque.
+  Commencer par une clé USB sans importance.
+- Copie d'un disque en mauvais état : essayée sur des pannes simulées (secteurs morts ou
+  capricieux, débranchement), pas sur un vrai disque en panne.
+- Démontage des disques : pas encore essayé sur un vrai Mac ni sur un vrai Windows.
 - Partitions perdues : la recherche a été essayée sur des images dont la table et les
   débuts de partition avaient été effacés exprès, pas sur des disques tombés en panne.
 - Disques de l'ordinateur : la liste et les droits d'administrateur utilisent
   diskutil et osascript (macOS), PowerShell (Windows), lsblk et pkexec (Linux).
 - VMFS : un datastore réparti sur plusieurs disques (extents) n'est pas lu ; les
   fichiers RDM (accès direct à un disque) sont listés mais n'ont pas de contenu.
-- Images chiffrées (DMG, VMDK, QCOW2, VHDX) : non lues. Les volumes APFS
-  chiffrés se lisent avec leur mot de passe, sauf ceux d'un Mac à puce T2 ou Apple
+- Images chiffrées : les VMDK chiffrées, les paquets .sparsebundle chiffrés et les DMG de
+  Mac OS X 10.3 ne sont pas lus. Les QCOW2 ont été essayées sur des images de QEMU ; les
+  DMG et les VDI, seulement sur des images fabriquées pour le test.
+- Volumes APFS chiffrés : ils se lisent avec leur mot de passe, sauf ceux d'un Mac à puce T2 ou Apple
   Silicon et ceux d'iPhone ; ils ont été essayés sur deux petits volumes d'essai
   (un chiffré d'origine, un converti depuis l'ancien FileVault), pas sur un disque
   de plusieurs gigaoctets.
@@ -923,24 +1119,32 @@ Limites connues
   Windows 7, Windows 10) et sur des volumes NTFS fabriqués avec leurs clés, pas sur
   le disque d'un PC réel ni sur une clé « BitLocker To Go ». Un volume déverrouillé est en
   lecture seule. Les protections par carte à puce ou par certificat ne sont pas
-  prises en charge. Les instantanés APFS et VHDX ne sont pas lus (le volume est lu
-  dans son état courant).
+  prises en charge.
+- Les instantanés APFS ne sont pas lus (le volume est lu dans son état courant).
 - LUKS : essayé sur des volumes créés par cryptsetup et QEMU, pas sur le disque d'un PC
   réel. Un volume dont le chiffrement était en cours de changement (reencrypt) ou avec
   contrôle d'intégrité (dm-integrity) n'est pas lu.
-- Btrfs et LVM répartis sur plusieurs disques, RAID autre que le miroir, disques
-  dynamiques Windows (LDM), tables PC-98 : non pris en charge. Un volume LVM avec cache
-  est lu sans son cache.
+- RAID, LVM, Btrfs et ZFS sur plusieurs disques : essayés sur des volumes créés sous Linux
+  (mdadm, LVM, Btrfs, OpenZFS 2.2), complets puis privés d'un à trois disques ; les disques
+  dynamiques, sur des images de Windows Server 2003 et 2008. Ne sont pas pris en charge :
+  le RAID des cartes contrôleurs et des cartes mères (sauf s'il présente un seul disque),
+  un RAID en cours d'agrandissement, dRAID et les réserves ZFS chiffrées ou créées sur
+  SPARC, les espaces de stockage de Windows, les tables PC-98. Le RAID linéaire n'a pas pu
+  être essayé. Un volume LVM avec cache est lu sans son cache.
+- HPFS a été essayé sur un volume rempli par le noyau Linux ; BeFS, QNX4 et QNX6 sur des
+  volumes fabriqués pour le test et relus par le noyau Linux. ReFS : voir « Systèmes de
+  fichiers pris en compte ». Les fichiers ReFS compressés ne sont pas lus.
 - F2FS, JFS, ReiserFS, Minix, Amiga et LVM (miroir, bandes, volumes légers) ont été
   essayés sur des volumes remplis par le noyau Linux 6.8, pas sur des disques anciens.
   ReiserFS 3.5 n'a pas pu être essayé. Un système non démonté proprement est lu dans
   son dernier état enregistré, sans rejouer son journal.
 - Fichiers effacés avec leur nom : essayé sur des volumes écrits par Linux (ntfs-3g et le
-  noyau), pas par Windows. ext, HFS+, APFS et les autres systèmes ne gardent pas de quoi
+  noyau), pas par Windows. ext2, HFS+, APFS et les autres systèmes ne gardent pas de quoi
   retrouver les noms : la recherche par contenu reste possible.
 - VHDX dont le journal n'a pas été rejoué (arrêt brutal de Hyper-V) : lu tel quel,
   avec une mention dans la fiche du disque.
-- Le système de fichiers DTFS (compressé) de SCO n'est pas pris en charge.
+- Le système de fichiers DTFS (compressé) de SCO n'est pas pris en charge : son format n'est
+  pas documenté, et une image d'essai serait bienvenue.
 - NTFS : les fichiers chiffrés par Windows (EFS) sont illisibles et les flux de
   données nommés ne sont pas extraits. Un fichier OneDrive resté en ligne ou un
   fichier dédupliqué par Windows Server est signalé en erreur, car son contenu n'est

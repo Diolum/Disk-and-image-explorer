@@ -39,6 +39,22 @@ public final class Volume {
 
     public boolean readable() { return fs != null; }
 
+    /** The contents of a folder; safe from several threads at once, whatever the file system. */
+    java.util.List<Entry> list(Entry dir) throws java.io.IOException {
+        if (fs.parallel()) return fs.list(dir);
+        synchronized (fs) {
+            return fs.list(dir);
+        }
+    }
+
+    /** n bytes of a file from position pos, under the same conditions. */
+    byte[] read(Entry file, long pos, int n) throws java.io.IOException {
+        if (fs.parallel()) return fs.read(file, pos, n);
+        synchronized (fs) {
+            return fs.read(file, pos, n);
+        }
+    }
+
     /** Name of the folder created on extraction, for example 2_root or p1_NTFS. */
     public String folderName() {
         if (index >= 0) return index + "_" + name;

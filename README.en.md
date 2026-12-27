@@ -10,15 +10,19 @@ Java 8 or later, on Windows, macOS and Linux. The program is a single `.jar` fil
 
 - **Browse and extract**: partitions and folders on the left, contents on the right, file preview (text, hexadecimal, images, sounds; PDF and videos open in the computer's own program), extraction of a selection or of the whole disk with its tree.
 - **Mount read-only**: the open disk appears in the Finder or in File Explorer, whatever its file system, and other programs open its files directly. Nothing to install: the program serves the files to the computer over NFS (macOS) or WebDAV (Windows).
-- **Image formats**: VMDK (Workstation and ESXi), OVA, VDI, VHD, VHDX, QCOW, QCOW2, QED, Parallels, DMG, sparseimage, sparsebundle, ASIF, E01, Android sparse images, raw images (whole or split), ISO, NRG, BIN/CUE. Snapshots open with their parent disk, and a compressed image (gz, xz, bz2, zst, zip) opens directly.
-- **Partition tables**: MBR, GPT, Apple, BSD, Sun, SGI, Amiga, Atari, LVM2 (linear, striped, mirrored, thin), Linux RAID 1, APFS containers, the SCO Unix partition and its divisions.
-- **File systems**: HTFS and EAFS (SCO), FAT, exFAT, NTFS, ext2/3/4, HFS, HFS+ and HFSX (Mac OS Extended, journaled or not), APFS, UFS, XFS, Btrfs, F2FS, JFS, ReiserFS, Minix, Amiga OFS and FFS, SquashFS, VMFS, ISO 9660, UDF. Files compressed by Windows (NTFS and "Compact OS") and by macOS are read.
-- **Disks of the computer**: direct reading of a disk, USB stick or memory card, even when the system cannot open its partitions. Exploring, extracting and editing never modify a disk; only the Repair function writes to it, on request and after confirmation.
+- **Image formats**: VMDK (Workstation and ESXi), OVA, VDI, VHD, VHDX, QCOW, QCOW2, QED, Parallels, DMG, sparseimage, sparsebundle, ASIF, E01, Android sparse images, raw images (whole or split), ISO, NRG, BIN/CUE. Snapshots open with their parent disk, a compressed image (gz, xz, bz2, zst, zip) opens directly, and an image stored inside the open disk opens with a double click, without extracting it. Encrypted DMG, QCOW2 and VDI images open with their password.
+- **Partition tables**: MBR, GPT, Apple, BSD, Sun, SGI, Amiga, Atari, LVM2, Linux software RAID, dynamic disks of Windows, APFS containers, the SCO Unix partition and its divisions.
+- **Several disks at once**: Linux RAID 0, 1, 4, 5, 6 and 10, LVM groups, Btrfs volumes, ZFS pools (mirror, RAID-Z1 to Z3) and dynamic disks of Windows. The images of the other disks are found in the same folder; a missing disk is computed when the RAID allows it.
+- **File systems**: HTFS and EAFS (SCO), FAT, exFAT, NTFS, ext2/3/4, HFS, HFS+ and HFSX (Mac OS Extended, journaled or not), APFS, UFS, XFS, Btrfs, ZFS, ReFS 3 (to be confirmed on a real volume), F2FS, JFS, ReiserFS, HPFS (OS/2), BeFS (BeOS, Haiku), QNX4 and QNX6, Minix, Amiga OFS and FFS, SquashFS, VMFS, ISO 9660, UDF. Files compressed by Windows (NTFS and "Compact OS") and by macOS are read.
+- **Disks of the computer**: direct reading of a disk, USB stick or memory card, even when the system cannot open its partitions. Exploring, extracting and editing never modify a disk; only the Repair and Write an image functions write to it, on request and after confirmation. A button unmounts a connected disk or mounts it again.
 - **Encrypted volumes**: BitLocker (password, 48-digit recovery key, `.BEK` file), LUKS 1 and 2 (password or key file, with an LVM group inside or not) and APFS (password).
 - **Diagnostic**: installed systems, encrypted or damaged partitions, incomplete image, lost partitions and number of deleted files that can be recovered, with a button for the function that suits each case.
-- **Recovery**: deleted files with their name, folder and date on NTFS, FAT and exFAT, then search by contents in the free areas; search for lost partitions when the partition table is erased or damaged.
+- **Recovery**: deleted files with their name, folder and date on NTFS, FAT, exFAT, ext3 and ext4, then search by contents in the free areas; search for lost partitions when the partition table is erased or damaged; previous versions kept by Windows (restore points).
+- **Failing disk**: healthy areas are copied first, then the damaged ones in smaller and smaller pieces. The copy can be stopped and resumed, with a progress file in the format of GNU ddrescue.
+- **Compare, search, check**: files added, deleted or changed between two disks; search for some text or bytes in the files or on the raw disk; space used and duplicate files; sorting of intact and damaged files.
 - **Repair a disk or an image**: rewrite the partition table (MBR, GPT) and boot sectors from their backup copies, rebuild an erased table from the partitions that were found, and check the file system (fsck). A partition shown as RAW by Windows (NTFS, exFAT, FAT32) or a Mac OS Extended volume with a destroyed header is spotted as soon as the disk is opened and read through its backup copy. Works on a disk of the computer as well as on an image made from a damaged disk (result written into the image or into a new image). Irreversible writing, protected by unmounting the partitions, a backup image and a confirmation.
-- **Imaging**: copy of a disk or a partition to a VMDK, VHD, VDI or IMG file, conversion from one format to another.
+- **Imaging**: copy of a disk or a partition to a VMDK, VHD, VDI, QCOW2, VHDX, E01, IMG or IMG.GZ file or to 4 GB pieces, conversion from one format to another.
+- **Write an image to a disk**: USB stick, memory card or external disk, then read back. The disk is erased: the program refuses the system disk and asks for the name of the disk to be typed.
 - **Enlarge a virtual disk**: a VDI, VMDK, VHD or IMG disk that is too small is copied into a larger new image (the original is not changed), with its last partition enlarged up to the new end, its ext2/3/4 or NTFS file system enlarged by the program itself without any outside tool, and the GPT backup copy moved.
 - **Editing**: adding, renaming and deleting files in FAT and ext partitions. The image is only touched when changes are saved.
 
@@ -52,6 +56,9 @@ java -jar DiskImageExplorer.jar ls disk.vmdk root /etc
 java -jar DiskImageExplorer.jar extract disk.vmdk output_folder
 java -jar DiskImageExplorer.jar partitions stick.img --deep
 java -jar DiskImageExplorer.jar image /dev/rdisk2 stick.vmdk
+java -jar DiskImageExplorer.jar rescue /dev/rdisk2 old_disk.img
+java -jar DiskImageExplorer.jar info nas1.img --with nas2.img --with nas3.img
+java -jar DiskImageExplorer.jar compare before.vdi after.vdi --output changes.csv
 java -jar DiskImageExplorer.jar verify volume.img --password PASSWORD
 java -jar DiskImageExplorer.jar repair /dev/rdisk2 --lost-partitions
 ```
@@ -64,7 +71,7 @@ The texts in the sources are in French. The English translation is the file [src
 
 ## Test images
 
-The [images_de_test](images_de_test) folder holds small volumes to try each feature without a real disk: BitLocker and encrypted APFS volumes with their passwords, disks whose partition table is erased, a volume with deleted files, SCO disks with made-up contents, and the same disk in each virtual disk format. Its `LISEZMOI.txt` file gives the passwords and the expected result, with a summary in English at the end.
+The [images_de_test](images_de_test) folder holds small volumes to try each feature without a real disk: BitLocker and encrypted APFS volumes with their passwords, disks whose partition table is erased, a volume with deleted files, SCO disks with made-up contents, the same disk in each virtual disk format, the three disks of a RAID 5, a ZFS pool, an encrypted image, OS/2, BeOS and QNX disks, and damaged files to check. Its `LISEZMOI.txt` file gives the passwords and the expected result, with a summary in English at the end.
 
 ## Building
 

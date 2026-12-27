@@ -3,7 +3,6 @@ package fr.diolum.diskimage;
 import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
-import java.io.RandomAccessFile;
 import java.util.ArrayDeque;
 
 /**
@@ -14,19 +13,19 @@ import java.util.ArrayDeque;
 final class Handles implements Closeable {
     private static final int MAX = 8;
     private final File file;
-    private final ArrayDeque<RandomAccessFile> idle = new ArrayDeque<RandomAccessFile>();
+    private final ArrayDeque<Input> idle = new ArrayDeque<Input>();
     private int opened;
     private boolean closed;
 
     Handles(File file) { this.file = file; }
 
-    private synchronized RandomAccessFile take() throws IOException {
+    private synchronized Input take() throws IOException {
         while (true) {
             if (closed) throw new IOException(Lang.t("image fermée"));
-            RandomAccessFile r = idle.pollLast();
+            Input r = idle.pollLast();
             if (r != null) return r;
             if (opened < MAX) {
-                r = new RandomAccessFile(file, "r");
+                r = Input.open(file);
                 opened++;
                 return r;
             }
@@ -39,7 +38,7 @@ final class Handles implements Closeable {
         }
     }
 
-    private synchronized void give(RandomAccessFile r) throws IOException {
+    private synchronized void give(Input r) throws IOException {
         if (closed) {
             r.close();
         } else {
@@ -50,7 +49,7 @@ final class Handles implements Closeable {
 
     /** Fills buf[off, off+n) with the bytes found at position pos of the file. */
     void read(long pos, byte[] buf, int off, int n) throws IOException {
-        RandomAccessFile r = take();
+        Input r = take();
         try {
             r.seek(pos);
             r.readFully(buf, off, n);
@@ -61,7 +60,7 @@ final class Handles implements Closeable {
 
     @Override public synchronized void close() throws IOException {
         closed = true;
-        for (RandomAccessFile r : idle) r.close();
+        for (Input r : idle) r.close();
         idle.clear();
         notifyAll();
     }

@@ -30,7 +30,8 @@ public final class Main {
         List<String> a = new ArrayList<String>();
         boolean noLinks = false, md5 = false, replace = false, all = false, deep = false;
         String out = null, format = null, part = null;
-        boolean skipFree = false, verify = true;
+        boolean skipFree = false;
+        verify = true;
         for (int i = 1; i < args.length; i++) {
             if (args[i].equals("--sans-liens")) noLinks = true;
             else if (args[i].equals("--md5")) md5 = true;
@@ -46,10 +47,16 @@ public final class Main {
             else if ((args[i].equals("--cle-bek") || args[i].equals("--fichier-cle")) && i + 1 < args.length) keyFile = new File(args[++i]);
             else if (args[i].equals("--approfondi")) deep = lostDeep = true;
             else if (args[i].equals("--partitions-perdues")) lost = true;
+            else if (args[i].equals("--versions")) versions = true;
+            else if (args[i].equals("--avec") && i + 1 < args.length) {
+                if (with == null) with = new ArrayList<File>();
+                with.add(new File(args[++i]));
+            }
             else if (args[i].equals("--confirmer") && i + 1 < args.length) confirm = args[++i];
             else if (args[i].equals("--sauvegarde") && i + 1 < args.length) backupFile = args[++i];
             else if (args[i].equals("--taille") && i + 1 < args.length) growSize = args[++i];
             else if (args[i].equals("--agrandir-partition")) growPartition = true;
+            else if (Commands.option(args, i)) i += Commands.width(args[i]) - 1;
             else a.add(args[i]);
         }
         Unpack.progress = new Unpack.Progress() {
@@ -86,6 +93,7 @@ public final class Main {
             else if ((cmd.equals("reparer") || cmd.equals("repair")) && a.size() == 1) repair(a.get(0), out);
             else if ((cmd.equals("restaurer") || cmd.equals("restore")) && a.size() == 1) restoreBackup(a.get(0));
             else if ((cmd.equals("agrandir") || cmd.equals("grow")) && a.size() == 2 && growSize != null) grow(a.get(0), a.get(1), format);
+            else if (Commands.run(cmd, a, out, part)) { /* done */ }
             else if (args.length <= 2 && (new File(args[0]).isFile() || new File(args[0]).isDirectory()
                     || PhysicalDisks.isDevice(new File(args[0])))) Gui.launch(new File(args[0]), args.length == 2 ? args[1] : null);
             else usage();
@@ -105,6 +113,9 @@ public final class Main {
         { "--ask-password", "--demander-mot-de-passe" }, { "--bek-key", "--cle-bek" }, { "--key-file", "--fichier-cle" }, { "--deep", "--approfondi" },
         { "--lost-partitions", "--partitions-perdues" },
         { "repair", "reparer" }, { "restore", "restaurer" }, { "--confirm", "--confirmer" }, { "--backup", "--sauvegarde" },
+        { "compare", "comparer" }, { "search", "chercher" }, { "space", "place" }, { "unmount", "demonter" },
+        { "--quick", "--rapide" }, { "--bytes", "--octets" }, { "--match-case", "--casse" }, { "--name", "--nom" }, { "--raw", "--brut" }, { "--duplicates", "--doublons" },
+        { "test", "controler" }, { "--with", "--avec" }, { "write", "ecrire" }, { "rescue", "sauver" }, { "--retries", "--essais" },
         { "grow", "agrandir" }, { "--size", "--taille" }, { "--grow-partition", "--agrandir-partition" },
     };
 
@@ -122,6 +133,10 @@ public final class Main {
 
     /** With --partitions-perdues: every command opens the disk then adds the lost partitions to it (quick search). */
     private static boolean lost, lostDeep;
+    /** With --versions: the former states that Windows kept of its volumes are added to the partitions. */
+    private static boolean versions;
+    /** With --avec, once per image: the other disks of a RAID or of a volume spread over several disks. */
+    private static List<File> with;
     /** Password of the encrypted volumes (--mot-de-passe), or asked for at the keyboard (--demander-mot-de-passe). */
     private static char[] password;
     private static boolean askPassword;
@@ -129,15 +144,33 @@ public final class Main {
     private static File keyFile;
     /** With "reparer": the disk's path typed again to confirm the write (--confirmer), and where to save the backup image (--sauvegarde). */
     private static String confirm, backupFile;
+    private static boolean verify;
+
+    static String confirm() { return confirm; }
+
+    /** false with --sans-verification. */
+    static boolean verifying() { return verify; }
+
     /** With "agrandir": the new size (--taille) and whether the last partition is enlarged too (--agrandir-partition). */
     private static String growSize;
     private static boolean growPartition;
 
     /** Opens an image or a disk for a command. */
     static Disk open(String image) throws IOException {
-        Disk d = new Disk(new File(image));
+        Secret.give(password);
+        Disk d;
+        try {
+            d = new Disk(Inner.locate(image), with);
+        } catch (Secret.Needed e) {
+            if (e.refused || !askPassword || System.console() == null) throw e;
+            char[] typed = System.console().readPassword("%s ", e.getMessage() + Lang.t(" Mot de passe :"));
+            Secret.give(typed);
+            java.util.Arrays.fill(typed, '\0');
+            d = new Disk(Inner.locate(image), with);
+        }
         if (lost) for (PartitionFinder.Hit h : PartitionFinder.search(d, lostDeep, null)) d.adopt(h.volumes, null);
         unlock(d);
+        if (versions) for (Volume v : new ArrayList<Volume>(d.volumes)) if (v.fs instanceof NtfsFs) d.adopt(Vss.versions(d, v), null);
         return d;
     }
 
@@ -147,7 +180,7 @@ public final class Main {
         if (format == null) format = Imager.formatOf(out);
         boolean known = false;
         for (String[] f : Imager.FORMATS) if (f[0].equals(format)) known = true;
-        if (!known) throw new IOException(Lang.t("format inconnu : donner un fichier .vmdk, .vhd, .vdi ou .img, ou l'option --format"));
+        if (!known) throw new IOException(Lang.t("format inconnu : donner un fichier .vmdk, .vhd, .vdi, .qcow2, .vhdx, .img, .img.gz, .E01 ou .001, ou l'option --format"));
         if (out.getAbsoluteFile().equals(new File(source).getAbsoluteFile())) throw new IOException(Lang.t("la destination est la source"));
         Disk d = open(source);
         try {
@@ -475,22 +508,41 @@ public final class Main {
         System.out.println(Lang.t("                                                             extraction (tout par défaut)"));
         System.out.println(Lang.t("  java -jar DiskImageExplorer.jar verifier image [partition]   relit tous les fichiers sans rien écrire"));
         System.out.println(Lang.t("  java -jar DiskImageExplorer.jar monter image [partition]     voir le disque dans le Finder ou l'Explorateur"));
+        System.out.println(Lang.t("  java -jar DiskImageExplorer.jar comparer image1 image2 [partition1 [partition2]] [--rapide] [--sortie fichier.csv]"));
+        System.out.println(Lang.t("                                                             fichiers ajoutés, supprimés, modifiés ou déplacés"));
+        System.out.println(Lang.t("  java -jar DiskImageExplorer.jar chercher image texte [partition [dossier]] [--octets] [--casse] [--nom *.txt] [--brut]"));
+        System.out.println(Lang.t("                                                             texte ou octets dans les fichiers, ou dans tout le"));
+        System.out.println(Lang.t("                                                             disque avec --brut (fichiers effacés compris)"));
+        System.out.println(Lang.t("  java -jar DiskImageExplorer.jar place image [partition [dossier]] [--doublons]"));
+        System.out.println(Lang.t("                                                             ce qui occupe la place, fichiers en double"));
+        System.out.println(Lang.t("  java -jar DiskImageExplorer.jar controler image [partition [dossier]] [--sortie fichier.csv]"));
+        System.out.println(Lang.t("                                                             fichiers intacts et fichiers abîmés (photos, PDF,"));
+        System.out.println(Lang.t("                                                             documents Office, archives, vidéos...)"));
+        System.out.println(Lang.t("  java -jar DiskImageExplorer.jar versions image               versions précédentes gardées par Windows (points de"));
+        System.out.println(Lang.t("                                                             restauration) ; --versions les ajoute aux autres commandes"));
+        System.out.println(Lang.t("  java -jar DiskImageExplorer.jar sauver disque copie.img [--essais 3]"));
+        System.out.println(Lang.t("                                                             copie d'un disque en mauvais état, les parties saines"));
+        System.out.println(Lang.t("                                                             d'abord ; la même commande reprend une copie arrêtée"));
         System.out.println(Lang.t("  java -jar DiskImageExplorer.jar recuperer image dossier [partition] [--tout]"));
-        System.out.println(Lang.t("                                                             fichiers effacés : avec leur nom (NTFS, FAT, exFAT),"));
+        System.out.println(Lang.t("                                                             fichiers effacés : avec leur nom (NTFS, FAT, exFAT, ext3, ext4),"));
         System.out.println(Lang.t("                                                             puis d'après leur contenu dans les zones libres"));
         System.out.println(Lang.t("  java -jar DiskImageExplorer.jar partitions image [--approfondi]"));
         System.out.println(Lang.t("                                                             partitions perdues (supprimées, table effacée ou"));
         System.out.println(Lang.t("                                                             endommagée) ; --partitions-perdues les ajoute aux"));
         System.out.println(Lang.t("                                                             autres commandes (ls, extraire, image...)"));
-        System.out.println(Lang.t("  java -jar DiskImageExplorer.jar image source destination [--partition nom] [--format vmdk|vhd|vdi|img]"));
+        System.out.println(Lang.t("  java -jar DiskImageExplorer.jar image source destination [--partition nom] [--format vmdk|vhd|vdi|qcow2|vhdx|img|img.gz|e01|001]"));
         System.out.println(Lang.t("                           [--sans-espace-libre] [--sans-verification]"));
         System.out.println(Lang.t("                                                             image d'un disque ou d'une partition, ou conversion"));
         System.out.println(Lang.t("                                                             d'une image (format d'après l'extension)"));
         System.out.println(Lang.t("  --demander-mot-de-passe, --mot-de-passe MOTDEPASSE ou --fichier-cle FICHIER, ajouté à une commande :"));
         System.out.println(Lang.t("                                                             déverrouille les volumes BitLocker, LUKS et APFS chiffrés"));
         System.out.println(Lang.t("                                                             (mot de passe ou clé de récupération de 48 chiffres)"));
+        System.out.println(Lang.t("  --avec IMAGE, ajouté à une commande et répété pour chaque disque :"));
+        System.out.println(Lang.t("                                                             les autres disques d'un RAID, d'un groupe LVM, d'un volume"));
+        System.out.println(Lang.t("                                                             Btrfs ou ZFS ; sans lui, ils sont cherchés dans le dossier"));
         System.out.println(Lang.t("  java -jar DiskImageExplorer.jar disques                      disques de l'ordinateur (à ouvrir comme une image :"));
         System.out.println("                                                             /dev/rdisk2, \\\\.\\PhysicalDrive1, /dev/sdb)");
+        System.out.println(Lang.t("  java -jar DiskImageExplorer.jar demonter disque              démonte les partitions d'un disque de l'ordinateur"));
         System.out.println(Lang.t("  java -jar DiskImageExplorer.jar outils                       éléments complémentaires absents et commandes pour les installer"));
         System.out.println();
         System.out.println(Lang.t("Réparation d'un disque de l'ordinateur ou d'une image (ÉCRITURE IRRÉVERSIBLE, voir le mode d'emploi) :"));
@@ -500,6 +552,10 @@ public final class Main {
         System.out.println(Lang.t("  java -jar DiskImageExplorer.jar reparer image --confirmer image [--sortie nouvelle_image] [--sauvegarde fichier.bin]"));
         System.out.println(Lang.t("                                                             effectue la réparation après une image de secours"));
         System.out.println(Lang.t("  java -jar DiskImageExplorer.jar restaurer fichier.bin        réécrit l'image de secours (annule)"));
+        System.out.println();
+        System.out.println(Lang.t("Écrire une image sur un disque (EFFACE TOUT CE QU'IL CONTIENT) :"));
+        System.out.println(Lang.t("  java -jar DiskImageExplorer.jar ecrire image disque [--confirmer nom_du_disque] [--sans-verification]"));
+        System.out.println(Lang.t("                                                             sans --confirmer, montre seulement ce qui serait fait"));
         System.out.println();
         System.out.println(Lang.t("Agrandir une image (VDI, VMDK, VHD, IMG), dans une nouvelle image :"));
         System.out.println(Lang.t("  java -jar DiskImageExplorer.jar agrandir image nouvelle_image --taille 40G [--agrandir-partition]"));
@@ -513,11 +569,12 @@ public final class Main {
         System.out.println(Lang.t("  java -jar DiskImageExplorer.jar enregistrer-sous image nouvelle_image.img|.vmdk"));
         System.out.println(Lang.t("Les modifications sont écrites dans l'image, ou dans une nouvelle image avec --sortie fichier.img|.vmdk."));
         System.out.println();
+        System.out.println(Lang.t("Une image rangée dans une autre se désigne par image::partition:/chemin/de/l_image."));
         System.out.println(Lang.t("La partition se désigne par son nom (boot, root, u, p1, p2..., piste1, piste2...), son numéro de division SCO"));
         System.out.println(Lang.t("ou son étiquette."));
     }
 
-    private static Volume volume(Disk d, String name) throws IOException {
+    static Volume volume(Disk d, String name) throws IOException {
         Volume v = d.volume(name);
         if (v == null) throw new IOException(Lang.t("Partition inconnue : ") + name);
         if (!v.readable()) throw new IOException(Lang.t("La partition ") + v.name + Lang.t(" ne contient pas de système de fichiers lisible."));
@@ -547,7 +604,7 @@ public final class Main {
         }
     }
 
-    private static Disk.Target find(Disk d, Volume v, String path) throws IOException {
+    static Disk.Target find(Disk d, Volume v, String path) throws IOException {
         Disk.Target t = d.locate(v, path, true);
         if (t == null) throw new IOException(Lang.t("Chemin introuvable : ") + path);
         return t;
@@ -583,7 +640,7 @@ public final class Main {
     }
 
     /** Progress shown on standard error, one line per second. */
-    private static final class Console implements Extractor.Monitor {
+    static final class Console implements Extractor.Monitor {
         private long last;
 
         @Override public void progress(long files, long bytes, String current) {

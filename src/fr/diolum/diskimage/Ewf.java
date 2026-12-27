@@ -2,7 +2,6 @@ package fr.diolum.diskimage;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.RandomAccessFile;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -16,7 +15,7 @@ import java.util.Map;
 final class Ewf extends DiskImage {
     private static final byte[] SIG = { 'E', 'V', 'F', 9, 13, 10, (byte) 0xFF, 0 };
 
-    private final List<RandomAccessFile> files = new ArrayList<RandomAccessFile>();
+    private final List<Input> files = new ArrayList<Input>();
     private final String name;
     private long size;
     private int chunkSize;
@@ -32,7 +31,7 @@ final class Ewf extends DiskImage {
     };
 
     static DiskImage probe(File f) throws IOException {
-        RandomAccessFile r = new RandomAccessFile(f, "r");
+        Input r = Input.open(f);
         try {
             byte[] h = new byte[8];
             if (r.length() < 13) return null;
@@ -64,9 +63,9 @@ final class Ewf extends DiskImage {
         long sectors = 0;
         int bps = 512;
         for (int seg = 1; seg < 1500; seg++) {
-            File p = seg == 1 ? f : new File(f.getParentFile(), base + ext(first, seg, lower));
+            File p = seg == 1 ? f : Input.file(f.getParentFile(), base + ext(first, seg, lower));
             if (!p.isFile()) break;
-            RandomAccessFile r = new RandomAccessFile(p, "r");
+            Input r = Input.open(p);
             files.add(r);
             int fi = files.size() - 1;
             long at = 13, sectorsEnd = -1;
@@ -137,7 +136,7 @@ final class Ewf extends DiskImage {
     private byte[] chunk(int i) throws IOException {
         byte[] c = cache.get(i);
         if (c != null) return c;
-        RandomAccessFile r = files.get(chunkFile[i]);
+        Input r = files.get(chunkFile[i]);
         int l = chunkZ[i] ? chunkLen[i] : Math.min(chunkLen[i], chunkSize);
         byte[] in = new byte[l];
         r.seek(chunkPos[i]);
@@ -161,6 +160,6 @@ final class Ewf extends DiskImage {
     }
 
     @Override public void close() throws IOException {
-        for (RandomAccessFile r : files) r.close();
+        for (Input r : files) r.close();
     }
 }

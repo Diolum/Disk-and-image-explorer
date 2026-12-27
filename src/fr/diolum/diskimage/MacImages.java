@@ -2,7 +2,6 @@ package fr.diolum.diskimage;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -27,10 +26,10 @@ final class MacImages {
     static DiskImage probe(File f) throws IOException {
         if (f.isDirectory() || f.getName().equals("Info.plist") || f.getName().equals("token")) {
             File dir = f.isDirectory() ? f : f.getParentFile();
-            if (new File(dir, "bands").isDirectory() && new File(dir, "Info.plist").isFile()) return new SparseBundle(dir);
+            if (Input.file(dir, "bands").isDirectory() && Input.file(dir, "Info.plist").isFile()) return new SparseBundle(dir);
             return null;
         }
-        RandomAccessFile r = new RandomAccessFile(f, "r");
+        Input r = Input.open(f);
         try {
             long len = r.length();
             if (len < 512) return null;
@@ -38,8 +37,10 @@ final class MacImages {
             r.readFully(head);
             String h = Bin.latin1(head, 0, 8);
             if (h.startsWith("sprs")) return new SparseImage(f);
-            if (h.equals("encrcdsa") || h.startsWith("cdsaencr"))
-                throw new IOException(Lang.t("image DMG chiffrée (mot de passe) : non prise en charge"));
+            if (h.equals("encrcdsa")) {
+                r.close();
+                return DiskImage.open(Secret.dmg(f));
+            }
             byte[] k = new byte[512];
             r.seek(len - 512);
             r.readFully(k);
@@ -47,7 +48,7 @@ final class MacImages {
             byte[] tail = new byte[8];
             r.seek(len - 8);
             r.readFully(tail);
-            if (Bin.latin1(tail, 0, 8).equals("cdsaencr")) throw new IOException(Lang.t("image DMG chiffrée (mot de passe) : non prise en charge"));
+            if (Bin.latin1(tail, 0, 8).equals("cdsaencr")) throw new IOException(Lang.t("image DMG chiffrée par une ancienne version de Mac OS X (10.3) : non prise en charge"));
             return null;
         } finally {
             r.close();
@@ -57,7 +58,7 @@ final class MacImages {
     // ================================================================ DMG (UDIF)
 
     static final class Dmg extends DiskImage {
-        private final RandomAccessFile raf;
+        private final Input raf;
         private final String name;
         private final long size;
         /** Sorted chunks: first sector, number of sectors, type, position and length in the file. */
@@ -71,7 +72,7 @@ final class MacImages {
         private String compression = "";
 
         Dmg(File f, byte[] koly) throws IOException {
-            raf = new RandomAccessFile(f, "r");
+            raf = Input.open(f);
             name = f.getName();
             long dataFork = be64(koly, 24);
             long xmlOff = be64(koly, 216), xmlLen = be64(koly, 224);
@@ -222,13 +223,13 @@ final class MacImages {
     // ================================================================ .sparseimage
 
     static final class SparseImage extends DiskImage {
-        private final RandomAccessFile raf;
+        private final Input raf;
         private final String name;
         private final long size, bandBytes;
         private final long[] fileOffset;
 
         SparseImage(File f) throws IOException {
-            raf = new RandomAccessFile(f, "r");
+            raf = Input.open(f);
             name = f.getName();
             byte[] h = new byte[4096];
             raf.readFully(h);
@@ -277,12 +278,12 @@ final class MacImages {
         private final File bands;
         private final String name;
         private final long size, bandSize;
-        private final LinkedHashMap<Long, RandomAccessFile> open = new LinkedHashMap<Long, RandomAccessFile>(16, 0.75f, true);
+        private final LinkedHashMap<Long, Input> open = new LinkedHashMap<Long, Input>(16, 0.75f, true);
 
         SparseBundle(File dir) throws IOException {
             name = dir.getName();
-            bands = new File(dir, "bands");
-            String p = new String(java.nio.file.Files.readAllBytes(new File(dir, "Info.plist").toPath()), StandardCharsets.UTF_8);
+            bands = Input.file(dir, "bands");
+            String p = new String(Input.all(Input.file(dir, "Info.plist")), StandardCharsets.UTF_8);
             bandSize = plistNumber(p, "band-size");
             size = plistNumber(p, "size");
             if (bandSize <= 0 || size <= 0) throw new IOException(Lang.t("sparsebundle : Info.plist incomplet"));
@@ -297,14 +298,14 @@ final class MacImages {
 
         @Override public String description() { return name + Lang.t(" (image disque Apple .sparsebundle, ") + Bin.size(size) + ")"; }
 
-        private RandomAccessFile band(long b) throws IOException {
+        private Input band(long b) throws IOException {
             if (open.containsKey(b)) return open.get(b);
-            File f = new File(bands, Long.toHexString(b));
-            RandomAccessFile r = f.isFile() ? new RandomAccessFile(f, "r") : null;
+            File f = Input.file(bands, Long.toHexString(b));
+            Input r = f.isFile() ? Input.open(f) : null;
             open.put(b, r);
             if (open.size() > 32) {
                 Long first = open.keySet().iterator().next();
-                RandomAccessFile old = open.remove(first);
+                Input old = open.remove(first);
                 if (old != null) old.close();
             }
             return r;
@@ -314,7 +315,7 @@ final class MacImages {
             while (len > 0) {
                 long b = pos / bandSize;
                 int o = (int) (pos % bandSize), n = (int) Math.min(len, bandSize - o);
-                RandomAccessFile r = band(b);
+                Input r = band(b);
                 int got = 0;
                 if (r != null && o < r.length()) {
                     got = (int) Math.min(n, r.length() - o);
@@ -329,7 +330,7 @@ final class MacImages {
         }
 
         @Override public void close() throws IOException {
-            for (RandomAccessFile r : open.values()) if (r != null) r.close();
+            for (Input r : open.values()) if (r != null) r.close();
         }
     }
 }

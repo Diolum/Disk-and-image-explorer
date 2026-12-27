@@ -255,6 +255,8 @@ final class PhysicalDisks {
         private final Reader raf;
         final Info info;
         private final int sector;
+        /** Short of data inside the disk: an error rather than zeros. */
+        boolean strict;
 
         Device(Reader raf, Info info) {
             this.raf = raf;
@@ -283,6 +285,7 @@ final class PhysicalDisks {
                 int got = Math.max(0, raf.read(a, t, 0, t.length));
                 int from = (int) (p - a), n = (int) Math.min(end - p, t.length - from);
                 int have = Math.max(0, Math.min(n, got - from));
+                if (strict && have < n) throw new IOException(Lang.t("lecture incomplète"));
                 System.arraycopy(t, from, buf, off + (int) (p - pos), have);
                 if (have < n) Arrays.fill(buf, off + (int) (p - pos) + have, off + (int) (p - pos) + n, (byte) 0);
                 p += n;
@@ -323,91 +326,13 @@ final class PhysicalDisks {
         /** Starts the reader; the system asks for the password. Returns null if the user cancelled. */
         static synchronized Helper start() throws IOException {
             if (instance != null) return instance;
-            final File dir = java.nio.file.Files.createTempDirectory("diskimage-",
-                    java.nio.file.attribute.PosixFilePermissions.asFileAttribute(java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"))).toFile();
-            final File req = new File(dir, "req"), resp = new File(dir, "resp");
-            run(10, "mkfifo", "-m", "600", req.getPath(), resp.getPath());
-            dir.deleteOnExit();
-            req.deleteOnExit();
-            resp.deleteOnExit();
-            List<String> cmd = javaCommand(DiskHelper.class.getName());
-            cmd.add(1, "-Djava.awt.headless=true");
-            cmd.add(dir.getPath());
-            Process p;
-            if (MAC) {
-                StringBuilder sh = new StringBuilder();
-                for (String a : cmd) sh.append(shQuote(a)).append(' ');
-                sh.append("2>").append(shQuote(new File(dir, "erreurs.txt").getPath()));
-                String script = "do shell script \"" + sh.toString().replace("\\", "\\\\").replace("\"", "\\\"")
-                        + Lang.t("\" with prompt \"DiskImage Explorer a besoin du mot de passe d'un administrateur pour lire les disques de l'ordinateur.\"")
-                        + " with administrator privileges";
-                p = new ProcessBuilder("osascript", "-e", script).redirectErrorStream(true).start();
-            } else {
-                List<String> c = new ArrayList<String>();
-                String launcher = System.getProperty("diskimage.lanceur", "pkexec");
-                if (!launcher.isEmpty()) c.add(launcher);
-                c.addAll(cmd);
-                try {
-                    p = new ProcessBuilder(c).redirectErrorStream(true).start();
-                } catch (IOException e) {
-                    throw new IOException(Lang.t("pkexec est absent : lancez le programme avec sudo"));
-                }
-            }
-            final Process proc = p;
-            java.io.OutputStream o = connect(proc, new java.util.concurrent.Callable<java.io.OutputStream>() {
-                @Override public java.io.OutputStream call() throws IOException { return new java.io.FileOutputStream(req); }
-            }, req, false);
-            if (o == null) return failed(proc);
-            InputStream i = connect(proc, new java.util.concurrent.Callable<InputStream>() {
-                @Override public InputStream call() throws IOException { return new java.io.FileInputStream(resp); }
-            }, resp, true);
-            if (i == null) {
-                o.close();
-                return failed(proc);
-            }
-            instance = new Helper(proc, new java.io.DataOutputStream(new java.io.BufferedOutputStream(o)),
-                    new java.io.DataInputStream(new java.io.BufferedInputStream(i, 1 << 16)));
+            java.io.OutputStream[] o = new java.io.OutputStream[1];
+            InputStream[] i = new InputStream[1];
+            Process[] p = new Process[1];
+            if (!elevate(DiskHelper.class.getName(), pipes(), Lang.t("DiskImage Explorer a besoin du mot de passe d'un administrateur pour lire les disques de l'ordinateur."), o, i, p)) return null;
+            instance = new Helper(p[0], new java.io.DataOutputStream(new java.io.BufferedOutputStream(o[0])),
+                    new java.io.DataInputStream(new java.io.BufferedInputStream(i[0], 1 << 16)));
             return instance;
-        }
-
-        private static Helper failed(Process p) throws IOException {
-            String msg = readAll(p.getInputStream(), StandardCharsets.UTF_8).trim();
-            String low = msg.toLowerCase(Locale.ROOT);
-            if (low.contains("-128") || low.contains("cancel") || low.contains("annul") || low.contains("dismissed")
-                    || low.contains("not authorized") || p.exitValue() == 126 || p.exitValue() == 127) return null;
-            throw new IOException(msg.isEmpty() ? Lang.t("le lecteur de disques n'a pas démarré (code ") + p.exitValue() + ")" : msg);
-        }
-
-        /** Opens a named pipe; if the reader stops first (password cancelled), unblocks the open and returns null. */
-        private static <T> T connect(Process proc, java.util.concurrent.Callable<T> open, File fifo, boolean reading) throws IOException {
-            java.util.concurrent.FutureTask<T> task = new java.util.concurrent.FutureTask<T>(open);
-            Thread t = new Thread(task, Lang.t("ouverture du lecteur de disques"));
-            t.setDaemon(true);
-            t.start();
-            long end = System.currentTimeMillis() + 5 * 60 * 1000;
-            while (true) {
-                try {
-                    return task.get(200, TimeUnit.MILLISECONDS);
-                } catch (java.util.concurrent.TimeoutException e) {
-                    if (proc.isAlive() && System.currentTimeMillis() < end) continue;
-                    // Opening the other end releases the blocked thread, which closes right away.
-                    try {
-                        java.io.Closeable c = reading ? new java.io.FileOutputStream(fifo) : new java.io.FileInputStream(fifo);
-                        c.close();
-                        T v = task.get(2, TimeUnit.SECONDS);
-                        if (v instanceof java.io.Closeable) ((java.io.Closeable) v).close();
-                    } catch (Exception ignored) {
-                        // already released
-                    }
-                    if (proc.isAlive()) proc.destroy();
-                    return null;
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new IOException("interrompu");
-                } catch (java.util.concurrent.ExecutionException e) {
-                    throw new IOException(e.getCause() == null ? e.toString() : e.getCause().getMessage());
-                }
-            }
         }
 
         synchronized int read(String path, long pos, byte[] b, int off, int len) throws IOException {
@@ -425,6 +350,108 @@ final class PhysicalDisks {
                     instance = null;
                 }
                 throw new IOException(Lang.t("le lecteur de disques s'est arrêté"));
+            }
+        }
+    }
+
+    /** Two named pipes, « req » and « resp », in a new folder that only the user can open. */
+    static File pipes() throws IOException {
+        File dir = java.nio.file.Files.createTempDirectory("diskimage-",
+                java.nio.file.attribute.PosixFilePermissions.asFileAttribute(java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"))).toFile();
+        File req = new File(dir, "req"), resp = new File(dir, "resp");
+        run(10, "mkfifo", "-m", "600", req.getPath(), resp.getPath());
+        dir.deleteOnExit();
+        req.deleteOnExit();
+        resp.deleteOnExit();
+        return dir;
+    }
+
+    /** elevate, for a helper whose process does not matter. */
+    static boolean elevate(String mainClass, File dir, String prompt, java.io.OutputStream[] out, InputStream[] in, String... more) throws IOException {
+        return elevate(mainClass, dir, prompt, out, in, new Process[1], more);
+    }
+
+    /**
+     * Starts a helper of the program with administrator rights; the system asks for the password. It is reached through the
+     * pipes in dir, given to it as first argument. Returns false if the user gave up.
+     */
+    static boolean elevate(String mainClass, File dir, String prompt, java.io.OutputStream[] out, InputStream[] in, Process[] started, String... more) throws IOException {
+        final File req = new File(dir, "req"), resp = new File(dir, "resp");
+        List<String> cmd = javaCommand(mainClass);
+        cmd.add(1, "-Djava.awt.headless=true");
+        cmd.add(dir.getPath());
+        cmd.addAll(java.util.Arrays.asList(more));
+        Process p;
+        if (MAC) {
+            StringBuilder sh = new StringBuilder();
+            for (String a : cmd) sh.append(shQuote(a)).append(' ');
+            sh.append("2>").append(shQuote(new File(dir, "erreurs.txt").getPath()));
+            String script = "do shell script \"" + sh.toString().replace("\\", "\\\\").replace("\"", "\\\"") + "\" with prompt \"" + prompt.replace("\"", "'")
+                    + "\" with administrator privileges";
+            p = new ProcessBuilder("osascript", "-e", script).redirectErrorStream(true).start();
+        } else {
+            List<String> c = new ArrayList<String>();
+            String launcher = System.getProperty("diskimage.lanceur", "pkexec");
+            if (!launcher.isEmpty()) c.add(launcher);
+            c.addAll(cmd);
+            try {
+                p = new ProcessBuilder(c).redirectErrorStream(true).start();
+            } catch (IOException e) {
+                throw new IOException(Lang.t("pkexec est absent : lancez le programme avec sudo"));
+            }
+        }
+        started[0] = p;
+        out[0] = connect(p, new java.util.concurrent.Callable<java.io.OutputStream>() {
+            @Override public java.io.OutputStream call() throws IOException { return new java.io.FileOutputStream(req); }
+        }, req, false);
+        if (out[0] == null) return failed(p);
+        in[0] = connect(p, new java.util.concurrent.Callable<InputStream>() {
+            @Override public InputStream call() throws IOException { return new java.io.FileInputStream(resp); }
+        }, resp, true);
+        if (in[0] == null) {
+            out[0].close();
+            return failed(p);
+        }
+        return true;
+    }
+
+    /** false when the user gave up, an error otherwise. */
+    private static boolean failed(Process p) throws IOException {
+        String msg = readAll(p.getInputStream(), StandardCharsets.UTF_8).trim();
+        String low = msg.toLowerCase(Locale.ROOT);
+        if (low.contains("-128") || low.contains("cancel") || low.contains("annul") || low.contains("dismissed")
+                || low.contains("not authorized") || p.exitValue() == 126 || p.exitValue() == 127) return false;
+        throw new IOException(msg.isEmpty() ? Lang.t("le lecteur de disques n'a pas démarré (code ") + p.exitValue() + ")" : msg);
+    }
+
+    /** Opens a named pipe; if the reader stops first (password cancelled), unblocks the open and returns null. */
+    private static <T> T connect(Process proc, java.util.concurrent.Callable<T> open, File fifo, boolean reading) throws IOException {
+        java.util.concurrent.FutureTask<T> task = new java.util.concurrent.FutureTask<T>(open);
+        Thread t = new Thread(task, Lang.t("ouverture du lecteur de disques"));
+        t.setDaemon(true);
+        t.start();
+        long end = System.currentTimeMillis() + 5 * 60 * 1000;
+        while (true) {
+            try {
+                return task.get(200, TimeUnit.MILLISECONDS);
+            } catch (java.util.concurrent.TimeoutException e) {
+                if (proc.isAlive() && System.currentTimeMillis() < end) continue;
+                // Opening the other end releases the blocked thread, which closes right away.
+                try {
+                    java.io.Closeable c = reading ? new java.io.FileOutputStream(fifo) : new java.io.FileInputStream(fifo);
+                    c.close();
+                    T v = task.get(2, TimeUnit.SECONDS);
+                    if (v instanceof java.io.Closeable) ((java.io.Closeable) v).close();
+                } catch (Exception ignored) {
+                    // already released
+                }
+                if (proc.isAlive()) proc.destroy();
+                return null;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("interrompu");
+            } catch (java.util.concurrent.ExecutionException e) {
+                throw new IOException(e.getCause() == null ? e.toString() : e.getCause().getMessage());
             }
         }
     }

@@ -13,7 +13,8 @@ import java.util.Set;
 
 /**
  * Deleted files found through the file system itself, with their name, folder and date. NTFS, FAT and exFAT only mark a
- * deleted file as such: its description stays until something else needs the place. This search takes seconds where the
+ * deleted file as such: its description stays until something else needs the place. ext3 and ext4 wipe it, but their
+ * journal still holds former copies of it for a while (see ExtDeleted). This search takes seconds where the
  * search by content reads the whole free space, and it also finds text files, which have no recognizable start.
  */
 final class Deleted {
@@ -40,7 +41,7 @@ final class Deleted {
     }
 
     /** True when this file system keeps enough about its deleted files. */
-    static boolean supported(Volume v) { return v != null && (v.fs instanceof NtfsFs || v.fs instanceof FatFs || v.fs instanceof ExFatFs); }
+    static boolean supported(Volume v) { return v != null && (v.fs instanceof NtfsFs || v.fs instanceof ExtFs || v.fs instanceof FatFs || v.fs instanceof ExFatFs); }
 
     /** The deleted files of a volume that can still be read, whole or in part. */
     static List<Item> search(FileSystem fs, Extractor.Monitor m) throws IOException {

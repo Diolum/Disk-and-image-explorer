@@ -11,6 +11,9 @@ import java.util.Map;
 /** Contents of a disk, seen as a read-only sequence of bytes. */
 public abstract class DiskImage implements Closeable {
 
+    /** The disks opened together with this one, this one first; null when it is alone (see Groups). */
+    Joined pool;
+
     /** Size of the disk in bytes. */
     public abstract long size();
 
@@ -55,7 +58,7 @@ public abstract class DiskImage implements Closeable {
             if (m != null) return m;
         }
         byte[] head = new byte[4];
-        RandomAccessFile r = new RandomAccessFile(f, "r");
+        Input r = Input.open(f);
         try {
             if (r.length() >= 4) r.readFully(head);
         } finally {
@@ -85,7 +88,7 @@ public abstract class DiskImage implements Closeable {
     }
 
     private static long head8(File f) throws IOException {
-        RandomAccessFile r = new RandomAccessFile(f, "r");
+        Input r = Input.open(f);
         try {
             byte[] b = new byte[8];
             if (r.length() >= 512) r.readFully(b);

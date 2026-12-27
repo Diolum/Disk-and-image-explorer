@@ -36,10 +36,15 @@ final class Imager {
             { "vmdk", Lang.t("VMDK (VMware, VirtualBox, QEMU) : les zones vides ne sont pas stockées") },
             { "vhd", Lang.t("VHD dynamique (Windows, Hyper-V, VirtualBox) : les zones vides ne sont pas stockées") },
             { "vdi", Lang.t("VDI dynamique (VirtualBox) : les zones vides ne sont pas stockées") },
-            { "img", Lang.t("Image brute IMG : copie exacte, à réécrire telle quelle sur un disque") } };
+            { "qcow2", Lang.t("QCOW2 (QEMU, Proxmox, virt-manager) : les zones vides ne sont pas stockées") },
+            { "vhdx", Lang.t("VHDX dynamique (Hyper-V, Windows 8 et suivants) : disques jusqu'à 64 To") },
+            { "img", Lang.t("Image brute IMG : copie exacte, à réécrire telle quelle sur un disque") },
+            { "img.gz", Lang.t("Image brute compressée IMG.GZ : la plus petite, à décompresser avant usage") },
+            { "e01", Lang.t("EnCase E01 : compressée, avec sommes de contrôle, lue par les outils d'analyse") },
+            { "001", Lang.t("Image brute en morceaux de 4 Go (.001, .002...) : pour une clé en FAT32") } };
 
     /** Maximum size of a VMDK disk of this type and of a VHD disk. */
-    private static final long MAX_VMDK = 2040L << 30, MAX_VHD = 2040L << 30;
+    private static final long MAX_VMDK = 2040L << 30, MAX_VHD = 2040L << 30, MAX_VHDX = 64L << 40;
 
     private static final int CHUNK = 2 << 20;
 
@@ -82,6 +87,7 @@ final class Imager {
     /** The reason this format does not suit a content of bytes bytes, or null. */
     static String refusal(String format, long bytes) {
         if (format.equals("vmdk") && bytes > MAX_VMDK) return Lang.t("un disque VMDK de ce type est limité à 2040 Go : choisir VDI ou IMG");
+        if (format.equals("vhdx") && bytes > MAX_VHDX) return Lang.t("un disque VHDX est limité à 64 To : choisir QCOW2 ou IMG");
         if (format.equals("vhd") && bytes > MAX_VHD) return Lang.t("un disque VHD est limité à 2040 Go : choisir VDI ou IMG");
         return null;
     }
@@ -150,11 +156,21 @@ final class Imager {
 
     // ---------------------------------------------------------------- copy
 
-    private interface Sink {
+    interface Sink {
         /** Receives n bytes of the content at position pos (a multiple of CHUNK); returns the number of bytes stored. */
         long write(long pos, byte[] b, int n) throws IOException;
 
-        void finish() throws IOException;
+        /** md5: hash of the whole content, for the formats that keep it. */
+        void finish(byte[] md5) throws IOException;
+
+        /** Size of what was written when it is not a single file, otherwise -1. */
+        default long fileBytes() { return -1; }
+
+        /** The files written, when there are several. */
+        default List<File> files() { return null; }
+
+        /** Lets go of everything after a failure. */
+        default void abort() { }
     }
 
     /**
@@ -168,7 +184,7 @@ final class Imager {
         if (no != null) throw new IOException(no);
         long t0 = System.currentTimeMillis();
         // Virtual disks count in whole sectors: a content of odd size is padded with zeros.
-        long padded = format.equals("img") ? length : (length + 511) / 512 * 512;
+        long padded = format.equals("img") || format.equals("img.gz") ? length : (length + 511) / 512 * 512;
         Result r = new Result();
         r.bytes = length;
         MessageDigest md = md5();
@@ -176,9 +192,12 @@ final class Imager {
         int[] sums = verify && padded / CHUNK < Integer.MAX_VALUE - 16 ? new int[(int) ((padded + CHUNK - 1) / CHUNK)] : null;
         RandomAccessFile w = new RandomAccessFile(out, "rw");
         boolean ok = false;
+        byte[] digest;
+        Sink sink = null;
         try {
             w.setLength(0);
-            Sink sink = format.equals("vmdk") ? new VmdkSink(w, padded, out.getName()) : format.equals("vhd") ? new VhdSink(w, padded)
+            sink = format.equals("qcow2") ? new MoreSinks.Qcow2(w, padded) : format.equals("vhdx") ? new MoreSinks.Vhdx(w, padded) : format.equals("e01") ? new MoreSinks.E01(w, out, padded)
+                    : format.equals("img.gz") ? new MoreSinks.Gz(w) : format.equals("001") ? new MoreSinks.Pieces(w, out, padded) : format.equals("vmdk") ? new VmdkSink(w, padded, out.getName()) : format.equals("vhd") ? new VhdSink(w, padded)
                     : format.equals("vdi") ? new VdiSink(w, padded) : new RawSink(w, padded);
             final Reader in = new Reader(src, start, length, skip, r);
             Pump pump = new Pump(padded, md) {
@@ -193,8 +212,9 @@ final class Imager {
             } finally {
                 pump.close();
             }
-            sink.finish();
-            r.fileBytes = w.length();
+            digest = md.digest();
+            sink.finish(digest);
+            r.fileBytes = sink.fileBytes() >= 0 ? sink.fileBytes() : w.length();
             ok = true;
         } catch (IOException e) {
             if (e instanceof Extractor.Cancelled) throw e;
@@ -203,11 +223,15 @@ final class Imager {
                     + Lang.t(" sur le disque de destination)") : ""), e);
         } finally {
             w.close();
-            if (!ok) out.delete();
+            if (!ok) {
+                if (sink != null) sink.abort();
+                if (sink != null && sink.files() != null) for (File f : sink.files()) f.delete();
+                out.delete();
+            }
         }
-        r.md5 = hex(md.digest());
+        r.md5 = hex(digest);
         if (sums != null) {
-            final DiskImage v = DiskImage.open(out);
+            final DiskImage v = format.equals("img.gz") ? new MoreSinks.GzCheck(out, padded) : DiskImage.open(out);
             try {
                 if (v.size() < padded) throw new IOException(Lang.t("vérification : l'image relue fait ") + v.size() + Lang.t(" octets au lieu de ") + padded);
                 Pump pump = new Pump(padded, null) {
@@ -329,7 +353,7 @@ final class Imager {
         return s.toString();
     }
 
-    private static boolean zero(byte[] b, int off, int n) {
+    static boolean zero(byte[] b, int off, int n) {
         int i = off, end = off + n;
         for (; i + 64 <= end; i += 64) {
             int x = 0;
@@ -448,7 +472,7 @@ final class Imager {
             return stored;
         }
 
-        @Override public void finish() throws IOException { w.setLength(size); }
+        @Override public void finish(byte[] md5) throws IOException { w.setLength(size); }
     }
 
     // ---------------------------------------------------------------- VMDK
@@ -527,7 +551,7 @@ final class Imager {
             return stored;
         }
 
-        @Override public void finish() throws IOException {
+        @Override public void finish(byte[] md5) throws IOException {
             if (next > 0xFFFFFFFFL) throw new IOException(Lang.t("trop de données pour un disque VMDK de ce type (2 To au plus) : choisir VDI ou IMG"));
             for (long[] pair : new long[][] { { rgd, rgt }, { gd, gt } }) {
                 byte[] dir = new byte[(int) (gdSectors * 512)];
@@ -588,7 +612,7 @@ final class Imager {
             be(b, at, ~sum & 0xFFFFFFFFL, 4);
         }
 
-        @Override public void finish() throws IOException {
+        @Override public void finish(byte[] md5) throws IOException {
             byte[] f = new byte[512];
             System.arraycopy("conectix".getBytes(StandardCharsets.ISO_8859_1), 0, f, 0, 8);
             be(f, 8, 2, 4);
@@ -686,7 +710,7 @@ final class Imager {
             return stored;
         }
 
-        @Override public void finish() throws IOException {
+        @Override public void finish(byte[] md5) throws IOException {
             byte[] h = new byte[512];
             byte[] text = "<<< Oracle VM VirtualBox Disk Image >>>\n".getBytes(StandardCharsets.ISO_8859_1);
             System.arraycopy(text, 0, h, 0, text.length);

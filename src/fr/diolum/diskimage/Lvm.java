@@ -41,15 +41,22 @@ final class Lvm {
         this.notes = notes;
     }
 
-    /** The logical volumes of the physical volume placed at base; an empty list if its text is damaged, null if it is not one. */
-    static List<Schemes.Part> read(DiskImage img, long base, long bytes, List<String> notes) throws IOException {
+    /** The group that the physical volume at base belongs to: { identifier, name, number of physical volumes }, or null. */
+    static String[] group(DiskImage img, long base, long bytes) throws IOException {
         if (bytes < 4096) return null;
         byte[] h = header(img, base);
-        if (h == null) return null;
-        String id = Bin.latin1(h, 0, 32);
+        String t = h == null ? null : newest(img, base, h);
+        if (t == null) return null;
+        for (Map.Entry<String, String> g : children(t).entrySet())
+            if (value(g.getValue(), "extent_size") != null)
+                return new String[] { String.valueOf(value(g.getValue(), "id")), g.getKey(), String.valueOf(children(childBody(g.getValue(), "physical_volumes")).size()) };
+        return null;
+    }
+
+    /** The most recent valid text among the one or two copies kept at the start and at the end of the volume. */
+    private static String newest(DiskImage img, long base, byte[] h) throws IOException {
         int p = 40;
         while (p + 16 <= 512 && Bin.u64(h, p) != 0) p += 16;
-        // One or two copies of the text, at the start and at the end of the volume: the most recent valid one is used.
         String text = null;
         long best = -1;
         for (p += 16; p + 16 <= 512 && Bin.u64(h, p) != 0; p += 16) {
@@ -62,13 +69,32 @@ final class Lvm {
                 text = t;
             }
         }
+        return text;
+    }
+
+    /** The logical volumes of the physical volume placed at base; an empty list if its text is damaged, null if it is not one. */
+    static List<Schemes.Part> read(DiskImage img, long base, long bytes, List<String> notes) throws IOException {
+        if (bytes < 4096) return null;
+        byte[] h = header(img, base);
+        if (h == null) return null;
+        String id = Bin.latin1(h, 0, 32);
+        String text = newest(img, base, h);
         List<Schemes.Part> out = new ArrayList<Schemes.Part>();
         if (text == null) return out;
         for (Map.Entry<String, String> g : children(text).entrySet()) {
             if (value(g.getValue(), "extent_size") == null) continue;
-            new Lvm(img, base, notes).group(g.getKey(), g.getValue(), id, out);
+            new Lvm(spread(img, base, g.getValue()) ? img.pool : img, base, notes).group(g.getKey(), g.getValue(), id, out);
         }
         return out;
+    }
+
+    /** True when the group also takes up other disks opened with this one. */
+    private static boolean spread(DiskImage img, long base, String body) throws IOException {
+        if (img.pool == null) return false;
+        Map<String, String> pvs = children(childBody(body, "physical_volumes"));
+        int here = 1;
+        for (long at : partitions(img)) if (at != base && header(img, at) != null) here++;
+        return pvs.size() > here;
     }
 
     /** The header of the physical volume at base: its identifier, its size, then where everything is. null: not one. */
@@ -84,6 +110,14 @@ final class Lvm {
     /** Where the partitions of the disk start, for a group extended over a second partition of the same disk. */
     private static List<Long> partitions(DiskImage img) throws IOException {
         List<Long> out = new ArrayList<Long>();
+        if (img instanceof Joined) {
+            Joined j = (Joined) img;
+            for (int i = 0; i < j.count(); i++) {
+                if (i > 0) out.add(i * Joined.STEP);
+                for (long at : partitions(j.disk(i))) out.add(i * Joined.STEP + at);
+            }
+            return out;
+        }
         byte[] mbr = img.read(0, 512);
         long extended = 0;
         for (int i = 0; i < 4; i++) {
@@ -232,6 +266,7 @@ final class Lvm {
             }
             throw why != null ? why : new Missing(Lang.t("segment illisible"));
         }
+        if (type != null && (type.startsWith("raid4") || type.startsWith("raid5") || type.startsWith("raid6") || type.startsWith("raid10"))) return raid(s, type, size, depth);
         if ("thin".equals(type)) {
             String pool = value(s, "thin_pool");
             Thin.Pool p = pools.get(pool);
@@ -251,10 +286,46 @@ final class Lvm {
         throw new Missing(Lang.t("volume « ") + type + Lang.t(" » non pris en charge"));
     }
 
+    private static final List<String> TURNS = java.util.Arrays.asList("la", "ra", "ls", "rs");
+
+    /** The RAID levels of LVM are those of Linux RAID, over volumes instead of disks. */
+    private Object raid(String s, String type, long size, int depth) throws IOException {
+        List<Raid.Member> l = new ArrayList<Raid.Member>();
+        List<Object[]> sides = list(s, "raids");
+        String turn = type.indexOf('_') < 0 ? "" : type.substring(type.indexOf('_') + 1);
+        int level = type.startsWith("raid10") ? 10 : type.charAt(4) - '0', disks = 0;
+        for (Object[] m : sides) if (!((String) m[0]).contains("_rmeta_")) disks++;
+        int layout = level == 10 ? type.equals("raid10") || type.equals("raid10_near") ? 0x102 : -1
+                : level == 4 ? 0 : level == 5 ? turn.isEmpty() ? 2 : turn.equals("n") ? 5 : TURNS.indexOf(turn)
+                : turn.isEmpty() || turn.equals("zr") ? 8 : turn.equals("nr") ? 9 : turn.equals("nc") ? 10 : -1;
+        if (layout < 0) throw new Missing(Lang.t("volume « ") + type + Lang.t(" » non pris en charge"));
+        int role = 0;
+        for (Object[] m : sides) {
+            String side = (String) m[0];
+            if (side.contains("_rmeta_")) continue;
+            Raid.Member x = new Raid.Member();
+            x.name = "";
+            x.level = level;
+            x.layout = layout;
+            x.disks = disks;
+            x.role = role++;
+            x.chunk = value(s, "stripe_size") == null ? 65536 : Long.parseLong(value(s, "stripe_size")) * 512;
+            try {
+                x.img = volume(side, depth + 1);
+            } catch (Missing e) {
+                continue;
+            }
+            x.bytes = x.img.size();
+            l.add(x);
+        }
+        if (l.isEmpty() || Raid.lack(l) != null) throw new Missing(Lang.t("volume réparti sur plusieurs disques physiques"));
+        return new ReadOnly(Raid.build(l), Lang.t("un RAID reconstitué est en lecture seule"));
+    }
+
     // ---------------------------------------------------------------- the images behind the volumes
 
     /** A volume that must not be changed through this program. */
-    private static final class ReadOnly extends DiskImage {
+    static final class ReadOnly extends DiskImage {
         private final DiskImage src;
         private final String why;
 

@@ -10,15 +10,19 @@ Java 8 ou plus récent, sous Windows, macOS et Linux. Le programme tient en un s
 
 - **Explorer et extraire** : partitions et dossiers à gauche, contenu à droite, aperçu des fichiers (texte, hexadécimal, images, sons ; PDF et vidéos ouverts dans le programme de l'ordinateur), extraction d'une sélection ou de tout le disque avec son arborescence.
 - **Monter en lecture seule** : le disque ouvert apparaît dans le Finder ou dans l'Explorateur, quel que soit son système de fichiers, et les autres programmes ouvrent ses fichiers directement. Rien à installer : le programme sert les fichiers à l'ordinateur par NFS (macOS) ou WebDAV (Windows).
-- **Formats d'image** : VMDK (Workstation et ESXi), OVA, VDI, VHD, VHDX, QCOW, QCOW2, QED, Parallels, DMG, sparseimage, sparsebundle, ASIF, E01, images Android « sparse », images brutes entières ou découpées, ISO, NRG, BIN/CUE. Les instantanés s'ouvrent avec leur disque parent, et une image compressée (gz, xz, bz2, zst, zip) s'ouvre directement.
-- **Tables de partitions** : MBR, GPT, Apple, BSD, Sun, SGI, Amiga, Atari, LVM2 (linéaire, bandes, miroir, volumes légers), RAID 1 Linux, conteneurs APFS, partition Unix de SCO et ses divisions.
-- **Systèmes de fichiers** : HTFS et EAFS (SCO), FAT, exFAT, NTFS, ext2/3/4, HFS, HFS+ et HFSX (Mac OS étendu, journalisé ou non), APFS, UFS, XFS, Btrfs, F2FS, JFS, ReiserFS, Minix, Amiga OFS et FFS, SquashFS, VMFS, ISO 9660, UDF. Les fichiers compressés par Windows (NTFS et « Compact OS ») et par macOS sont lus.
-- **Disques de l'ordinateur** : lecture directe d'un disque, d'une clé USB ou d'une carte mémoire, même quand le système ne sait pas ouvrir ses partitions. En exploration, extraction et édition, un disque n'est jamais modifié ; seule la fonction Réparer y écrit, à la demande et après confirmation.
+- **Formats d'image** : VMDK (Workstation et ESXi), OVA, VDI, VHD, VHDX, QCOW, QCOW2, QED, Parallels, DMG, sparseimage, sparsebundle, ASIF, E01, images Android « sparse », images brutes entières ou découpées, ISO, NRG, BIN/CUE. Les instantanés s'ouvrent avec leur disque parent, une image compressée (gz, xz, bz2, zst, zip) s'ouvre directement, et une image rangée dans le disque ouvert s'ouvre d'un double clic, sans l'extraire. Les images DMG, QCOW2 et VDI chiffrées s'ouvrent avec leur mot de passe.
+- **Tables de partitions** : MBR, GPT, Apple, BSD, Sun, SGI, Amiga, Atari, LVM2, RAID logiciel Linux, disques dynamiques de Windows, conteneurs APFS, partition Unix de SCO et ses divisions.
+- **Plusieurs disques à la fois** : RAID Linux 0, 1, 4, 5, 6 et 10, groupes LVM, volumes Btrfs, réserves ZFS (miroir, RAID-Z1 à Z3) et disques dynamiques de Windows. Les images des autres disques sont trouvées dans le même dossier ; un disque manquant est recalculé quand le RAID le permet.
+- **Systèmes de fichiers** : HTFS et EAFS (SCO), FAT, exFAT, NTFS, ext2/3/4, HFS, HFS+ et HFSX (Mac OS étendu, journalisé ou non), APFS, UFS, XFS, Btrfs, ZFS, ReFS 3 (à confirmer sur un vrai volume), F2FS, JFS, ReiserFS, HPFS (OS/2), BeFS (BeOS, Haiku), QNX4 et QNX6, Minix, Amiga OFS et FFS, SquashFS, VMFS, ISO 9660, UDF. Les fichiers compressés par Windows (NTFS et « Compact OS ») et par macOS sont lus.
+- **Disques de l'ordinateur** : lecture directe d'un disque, d'une clé USB ou d'une carte mémoire, même quand le système ne sait pas ouvrir ses partitions. En exploration, extraction et édition, un disque n'est jamais modifié ; seules y écrivent les fonctions Réparer et Écrire une image, à la demande et après confirmation. Un bouton démonte ou remonte un disque branché.
 - **Volumes chiffrés** : BitLocker (mot de passe, clé de récupération de 48 chiffres, fichier `.BEK`), LUKS 1 et 2 (mot de passe ou fichier de clé, y compris avec un groupe LVM à l'intérieur) et APFS (mot de passe).
 - **Diagnostic** : systèmes installés, partitions chiffrées ou abîmées, image incomplète, partitions perdues et nombre de fichiers effacés récupérables, avec un bouton vers la fonction qui convient à chaque cas.
-- **Récupération** : fichiers effacés avec leur nom, leur dossier et leur date sur NTFS, FAT et exFAT, puis recherche par contenu dans les zones libres ; recherche des partitions perdues quand la table de partitions est effacée ou endommagée.
+- **Récupération** : fichiers effacés avec leur nom, leur dossier et leur date sur NTFS, FAT, exFAT, ext3 et ext4, puis recherche par contenu dans les zones libres ; recherche des partitions perdues quand la table de partitions est effacée ou endommagée ; versions précédentes gardées par Windows (points de restauration).
+- **Disque en mauvais état** : copie des parties saines d'abord, puis des zones abîmées de plus en plus finement. La copie s'arrête et se reprend, avec un fichier de suivi au format de GNU ddrescue.
+- **Comparer, chercher, contrôler** : fichiers ajoutés, supprimés ou modifiés entre deux disques ; recherche d'un texte ou d'octets dans les fichiers ou le disque brut ; place occupée et fichiers en double ; tri des fichiers intacts et abîmés.
 - **Réparer un disque ou une image** : réécriture de la table de partitions (MBR, GPT) et des secteurs d'amorce depuis leurs copies de secours, reconstruction d'une table effacée à partir des partitions retrouvées, et vérification du système de fichiers (fsck). Une partition affichée en RAW par Windows (NTFS, exFAT, FAT32) ou un volume Mac OS étendu à l'en-tête détruit est repéré dès l'ouverture et lu par sa copie de secours. Fonctionne sur un disque de l'ordinateur comme sur une image faite d'un disque abîmé (résultat écrit dans l'image ou dans une nouvelle image). Écriture irréversible, protégée par le démontage des partitions, une image de secours et une confirmation.
-- **Images** : copie d'un disque ou d'une partition dans un fichier VMDK, VHD, VDI ou IMG, conversion d'un format à un autre.
+- **Images** : copie d'un disque ou d'une partition dans un fichier VMDK, VHD, VDI, QCOW2, VHDX, E01, IMG, IMG.GZ ou en morceaux de 4 Go, conversion d'un format à un autre.
+- **Écrire une image sur un disque** : clé USB, carte mémoire ou disque externe, avec relecture. Le disque est effacé : le programme refuse le disque du système et demande de taper le nom du disque.
 - **Agrandir un disque virtuel** : un disque VDI, VMDK, VHD ou IMG trop petit est recopié en plus grand dans une nouvelle image (l'original n'est pas modifié), avec sa dernière partition agrandie jusqu'à la nouvelle fin et son système de fichiers ext2/3/4 ou NTFS agrandi par le programme lui-même, sans outil extérieur, et la copie de secours GPT déplacée.
 - **Modification** : ajout, renommage et suppression de fichiers dans les partitions FAT et ext. L'image n'est touchée qu'à l'enregistrement.
 
@@ -52,6 +56,9 @@ java -jar DiskImageExplorer.jar ls disque.vmdk root /etc
 java -jar DiskImageExplorer.jar extraire disque.vmdk dossier_de_sortie
 java -jar DiskImageExplorer.jar partitions cle.img --approfondi
 java -jar DiskImageExplorer.jar image /dev/rdisk2 cle.vmdk
+java -jar DiskImageExplorer.jar sauver /dev/rdisk2 vieux_disque.img
+java -jar DiskImageExplorer.jar info nas1.img --avec nas2.img --avec nas3.img
+java -jar DiskImageExplorer.jar comparer avant.vdi apres.vdi --sortie changements.csv
 java -jar DiskImageExplorer.jar verifier volume.img --mot-de-passe MOTDEPASSE
 java -jar DiskImageExplorer.jar reparer /dev/rdisk2 --partitions-perdues
 ```
@@ -64,7 +71,7 @@ Les textes des sources sont en français. La traduction anglaise est le fichier 
 
 ## Images d'essai
 
-Le dossier [images_de_test](images_de_test) contient de petits volumes pour essayer chaque fonction sans disque réel : volumes BitLocker et APFS chiffrés avec leurs mots de passe, disques dont la table de partitions est effacée, volume aux fichiers supprimés, disques SCO au contenu fictif, et un même disque dans chaque format de disque virtuel. Son fichier `LISEZMOI.txt` donne les mots de passe et le résultat attendu.
+Le dossier [images_de_test](images_de_test) contient de petits volumes pour essayer chaque fonction sans disque réel : volumes BitLocker et APFS chiffrés avec leurs mots de passe, disques dont la table de partitions est effacée, volume aux fichiers supprimés, disques SCO au contenu fictif, un même disque dans chaque format de disque virtuel, un RAID 5 en trois disques, une réserve ZFS, une image chiffrée, des disques OS/2, BeOS et QNX, et des fichiers abîmés à contrôler. Son fichier `LISEZMOI.txt` donne les mots de passe et le résultat attendu.
 
 ## Compiler
 

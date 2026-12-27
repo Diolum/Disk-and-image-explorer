@@ -18,7 +18,7 @@ final class Split {
         List<DiskImage> parts = new ArrayList<DiskImage>();
         for (int i = 1; i < 100000; i++) {
             String n = String.format("%s%0" + width + "d", m.group(1), i);
-            File p = new File(f.getParentFile(), n);
+            File p = Input.file(f.getParentFile(), n);
             if (!p.isFile()) break;
             parts.add(new DiskImage.Raw(p, 0, p.length()));
         }

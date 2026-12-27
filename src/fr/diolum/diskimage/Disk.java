@@ -7,8 +7,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -53,6 +55,14 @@ public final class Disk implements Closeable {
         return original instanceof PhysicalDisks.Device ? ((PhysicalDisks.Device) original).label() : file.getName();
     }
 
+    /** The folder of the image on the computer; for an image found inside another one, that of the outermost. */
+    File home() {
+        File f = file;
+        while (f instanceof Inner) f = ((Inner) f).disk.file;
+        File up = isDevice() ? null : f.getAbsoluteFile().getParentFile();
+        return up != null ? up : new File(System.getProperty("user.home"));
+    }
+
     /** True for a CD or DVD image. */
     public boolean isOptical() { return optical; }
 
@@ -65,7 +75,16 @@ public final class Disk implements Closeable {
     /** Logical sector size of the computer disk, 512 by default. */
     public int deviceSector() { return original instanceof PhysicalDisks.Device ? Math.max(512, ((PhysicalDisks.Device) original).info.sector) : 512; }
 
-    public Disk(File f) throws IOException {
+    public Disk(File f) throws IOException { this(f, (List<File>) null); }
+
+    /** The disks opened along with this one, because their volumes are spread over them. */
+    public final List<File> companions = new ArrayList<File>();
+    /** The sets of disks that this one belongs to and that could not be put back together: some of their disks are missing. */
+    public final List<String> incomplete = new ArrayList<String>();
+    private final List<DiskImage> others = new ArrayList<DiskImage>();
+
+    /** more: the other disks of a RAID or of a volume spread over several disks; null to look for them next to the first. */
+    public Disk(File f, List<File> more) throws IOException {
         file = f;
         OpticalDisc disc = PhysicalDisks.isDevice(f) ? null : OpticalDisc.open(f);
         original = disc != null ? disc.image : DiskImage.open(f);
@@ -78,7 +97,15 @@ public final class Disk implements Closeable {
             if (disc != null) {
                 optical(disc);
             } else {
+                Groups.Found g = Groups.gather(image, f, more);
+                others.addAll(g.disks);
+                companions.addAll(g.files);
+                incomplete.addAll(g.incomplete);
                 scan();
+                notes.addAll(g.notes);
+                arrays(g);
+                dynamic();
+                for (String s : g.incomplete) notes.add(s + Lang.t(". Pour lire ses volumes, ouvrir aussi les images de ses autres disques (menu Outils, Assembler plusieurs disques)."));
                 rescueRaw();
                 identify();
                 cutShort();
@@ -86,11 +113,123 @@ public final class Disk implements Closeable {
             }
             ok = true;
         } finally {
-            if (!ok) image.close();
+            if (!ok) close();
         }
     }
 
-    @Override public void close() throws IOException { image.close(); }
+    /** The contents of an array, or of another image made here: scanned like a disk of its own. */
+    private Disk(File f, DiskImage img) throws IOException {
+        file = f;
+        original = img;
+        optical = false;
+        edits = new DiskImage.Overlay(new DiskImage.Cached(img));
+        image = edits;
+        image.pool = img.pool;
+        scan();
+        rescueRaw();
+    }
+
+    /** Adds the volumes of the arrays that were put back together. */
+    private void arrays(Groups.Found g) {
+        for (int i = 0; i < g.arrays.size(); i++) {
+            Raid.Member m = g.first.get(i);
+            // A mirror is read from one of its disks, already in the list.
+            if (m.level == 1) continue;
+            for (Volume v : volumes) if (m.img == image && v.startByte == m.base && v.own == null && v.fs == null) v.kind = Lang.t("membre de ") + Raid.level(m.level) + Lang.t(" Linux");
+            DiskImage a = g.arrays.get(i);
+            List<DiskImage> all = new ArrayList<DiskImage>();
+            all.add(a);
+            all.add(image);
+            all.addAll(g.disks);
+            for (DiskImage o : g.arrays) if (o != a) all.add(o);
+            a.pool = new Joined(all);
+            String base = m.name.substring(m.name.lastIndexOf(':') + 1).replaceAll("[^A-Za-z0-9_-]+", "_");
+            if (base.isEmpty() || base.matches("\\d+")) base = "md" + base;
+            whole(a, base, Raid.level(m.level));
+        }
+    }
+
+    private final Set<String> pools = new HashSet<String>();
+
+    /** The file systems and the volumes of a ZFS pool; false when there is none here. */
+    private boolean zfs(String part, DiskImage img, long start, long bytes, List<Volume> volumes, List<String> notes) {
+        try {
+            String[] pool = ZfsFs.group(img, start, bytes);
+            if (pool == null) return false;
+            // Several partitions of this disk may belong to the same pool: it is shown once.
+            if (pools.contains(pool[0])) {
+                volumes.add(new Volume(-1, start, bytes, null, Lang.t("membre de ") + Lang.t("réserve ZFS ") + pool[1], part));
+                return true;
+            }
+            pools.add(pool[0]);
+        } catch (IOException e) {
+            return false;
+        }
+        Map<String, Object> all = ZfsFs.read(img, start, bytes, notes);
+        if (all == null || all.isEmpty()) return false;
+        String refusal = Lang.t("une réserve ZFS est en lecture seule");
+        for (Map.Entry<String, Object> e : all.entrySet()) {
+            String name = e.getKey().replaceAll("[/: ]+", "_");
+            if (e.getValue() instanceof FileSystem) {
+                Volume v = new Volume(-1, start, bytes, (FileSystem) e.getValue(), "ZFS", name);
+                v.own = new Lvm.ReadOnly(new Schemes.Mapped(img, Collections.singletonList(new long[] { 0, start, bytes }), name), refusal);
+                volumes.add(v);
+            } else {
+                List<Volume> kept = new ArrayList<Volume>(this.volumes);
+                whole((DiskImage) e.getValue(), name, Lang.t("volume ZFS"));
+                if (volumes != this.volumes) {
+                    // Asked for another list: what was just added goes there.
+                    List<Volume> added = new ArrayList<Volume>(this.volumes);
+                    added.removeAll(kept);
+                    this.volumes.removeAll(added);
+                    volumes.addAll(added);
+                }
+            }
+        }
+        return true;
+    }
+
+    /** The volumes of the dynamic disks of Windows. */
+    private void dynamic() {
+        try {
+            for (Map.Entry<String, DiskImage> v : Ldm.volumes(image).entrySet()) {
+                if (v.getValue() != null) whole(v.getValue(), v.getKey(), Lang.t("disque dynamique"));
+                else {
+                    volumes.add(new Volume(-1, 0, 0, null, Lang.t("volume réparti sur plusieurs disques, dont un manque"), v.getKey()));
+                    notes.add("Volume " + v.getKey() + Lang.t(" : il manque un de ses disques"));
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            notes.add(Lang.t("Disque dynamique Windows : ") + e.getMessage());
+        }
+    }
+
+    /** Adds everything that an image made here holds, under this name. */
+    private void whole(DiskImage a, String base, String what) {
+        try {
+            Disk in = new Disk(file, a);
+            for (Volume x : in.volumes) {
+                String name = in.volumes.size() == 1 && !x.name.contains("-") ? base : x.name.contains("-") ? x.name : base + "_" + x.name;
+                boolean known = false;
+                for (Volume v : volumes) known |= v.name.equals(name) && v.sizeBytes == x.sizeBytes && v.fs != null;
+                if (known) continue;
+                Volume k = new Volume(-1, 0, x.sizeBytes, x.fs, x.kind + " (" + what + ")", name);
+                if (k.label == null) k.label = x.label;
+                DiskImage part = x.own;
+                if (part == null) part = new Schemes.Mapped(a, Collections.singletonList(new long[] { 0, x.startByte, x.sizeBytes }), name);
+                k.own = new Lvm.ReadOnly(part, a.writeRefusal());
+                volumes.add(k);
+            }
+            sortVolumes();
+        } catch (IOException | RuntimeException e) {
+            notes.add(what + Lang.t(" : ") + e.getMessage());
+        }
+    }
+
+    @Override public void close() throws IOException {
+        for (DiskImage d : others) Groups.close(d);
+        image.close();
+    }
 
     /** true when changes have not been saved yet. */
     public boolean modified() { return edits.modified(); }
@@ -210,7 +349,7 @@ public final class Disk implements Closeable {
                 if (lv != null) scheme(Lang.t("Volume physique LVM2"), lv);
                 Schemes.Part m = lv == null ? Schemes.md(image, 0, image.size(), "md") : null;
                 if (m != null) {
-                    notes.add(Lang.t("Membre de RAID Linux : ") + m.type);
+                    if (m.start > 0 || m.type.startsWith(Raid.level(1) + " ")) notes.add(Lang.t("Disque membre de ") + m.type);
                     addPart(m.name, m.start, m.bytes, m.type, image, 1, m.label);
                 }
             }
@@ -222,6 +361,7 @@ public final class Disk implements Closeable {
             FileSystem fs = probe(0, image.size());
             if (fs instanceof ScoFs) volumes.add(new Volume(0, 0, image.size(), fs, fs.typeName(), "division"));
             else if (fs != null) volumes.add(new Volume(-1, 0, image.size(), fs, fs.typeName(), "volume"));
+            else zfs(Lang.t("disque"), image, 0, image.size(), volumes, notes);
         }
         if (volumes.isEmpty() && image.size() >= 34 * 2048) {
             // a CD or DVD image stored in another container (DMG, VMDK...)
@@ -235,7 +375,8 @@ public final class Disk implements Closeable {
         if (volumes.isEmpty()) {
             // Nothing recognized (an erased disk, raw data): the whole disk is kept, useful for the deleted-file search.
             if (image.size() <= 0) throw new IOException(Lang.t("Image vide."));
-            volumes.add(new Volume(-1, 0, image.size(), null, Lang.t("données non reconnues"), Lang.t("disque")));
+            String kind = unreadable(0, "");
+            volumes.add(new Volume(-1, 0, image.size(), null, kind.isEmpty() || kind.startsWith(" (") ? Lang.t("données non reconnues") : kind, Lang.t("disque")));
             notes.add(Lang.t("Aucune partition ni aucun système de fichiers reconnu : essayer la recherche des partitions perdues")
                     + Lang.t(" ou celle des fichiers effacés (bouton Récupérer)"));
         }
@@ -591,6 +732,7 @@ public final class Disk implements Closeable {
             { "516E7CB6-6ECF-11D6-8FF8-00022D09712B", Lang.t("UFS FreeBSD") },
             { "516E7CBA-6ECF-11D6-8FF8-00022D09712B", Lang.t("ZFS FreeBSD") },
             { "6A898CC3-1DD2-11B2-99A6-080020736631", "ZFS (Solaris, macOS)" },
+            { "6A945A3B-1DD2-11B2-99A6-080020736631", Lang.t("réservée (Solaris, ZFS)") },
             { "6A85CF4D-1DD2-11B2-99A6-080020736631", Lang.t("racine Solaris") },
             { "824CC7A0-36A8-11E3-890A-952519AD3F61", Lang.t("données OpenBSD") },
             { "49F48D5A-B10E-11DC-B99B-0019D1879648", Lang.t("FFS NetBSD") },
@@ -719,8 +861,8 @@ public final class Disk implements Closeable {
             Schemes.Part m = Schemes.md(img, start, bytes, name);
             if (m != null) {
                 notes.add("Partition " + name + Lang.t(" : membre de ") + m.type);
-                if (m.type.startsWith("RAID 1")) return addPart(name, m.start, m.bytes, m.type, img, depth + 1, m.label, volumes, notes);
-                Volume v = new Volume(-1, start, bytes, null, m.type, name);
+                if (m.type.equals(Raid.level(1) + Lang.t(" Linux"))) return addPart(name, m.start, m.bytes, m.type, img, depth + 1, m.label, volumes, notes);
+                Volume v = new Volume(-1, start, bytes, null, Lang.t("membre de ") + m.type, name);
                 volumes.add(v);
                 return v;
             }
@@ -738,6 +880,8 @@ public final class Disk implements Closeable {
             return first;
         }
         FileSystem fs = probe(img, start, bytes);
+        // After the others: the marks of a pool stay behind when its disk is formatted for something else.
+        if (fs == null && zfs(name, img, start, bytes, volumes, notes)) return null;
         String kind = fs != null ? fs.typeName() : unreadable(img, start, typeName);
         Volume v = new Volume(-1, start, bytes, fs, kind, name);
         if (v.label == null) v.label = label;
@@ -857,7 +1001,12 @@ public final class Disk implements Closeable {
         if (Bin.latin1(b, 0, 6).equals("LUKS\u00ba\u00be")) return Lang.t("LUKS (chiffré, en-tête illisible)");
         if (Bin.latin1(b, 4086, 10).equals("SWAPSPACE2")) return "swap Linux";
         if (Bin.latin1(b, 512, 8).equals("LABELONE")) return Lang.t("LVM (non pris en charge)");
-        if (Bin.latin1(b, 3, 4).equals("ReFS")) return Lang.t("ReFS (non pris en charge)");
+        int[] refs = RefsFs.version(b);
+        if (refs != null) {
+            List<String> why = new ArrayList<String>();
+            RefsFs.probe(image, start, image.size() - start, why);
+            return why.isEmpty() ? "ReFS " + refs[0] + "." + refs[1] + Lang.t(" (non pris en charge)") : why.get(0);
+        }
         if (Bin.u32(b, 1024) == 0xE0F5E1E2L) return Lang.t("EROFS (non pris en charge)");
         if (Bin.u16(b, 1024 + 6) == 0x3434) return Lang.t("NILFS2 (non pris en charge)");
         if (Bin.u32(b, 1024) == 0xF2F52010L) return Lang.t("F2FS (endommagé)");
@@ -868,12 +1017,11 @@ public final class Disk implements Closeable {
             if (Bin.latin1(c, 0, 4).equals("JFS1")) return Lang.t("JFS (endommagé)");
             byte[] r = image.read(start + 65536, 128);
             if (Bin.latin1(r, 52, 6).equals("ReIsEr")) return Lang.t("ReiserFS (endommagé)");
-            byte[] z = image.read(start + 128 * 1024, 8);
-            if (Bin.u64(z, 0) == 0x00BAB10CL || Bin.be64(z, 0) == 0x00BAB10CL) return Lang.t("ZFS (non pris en charge)");
+            if (ZfsFs.group(image, start, image.size() - start) != null) return Lang.t("ZFS (illisible avec les disques ouverts)");
             String vm = VmfsFs.refusal(image, start);
             if (vm != null) return Lang.t("VMFS : ") + vm;
         }
-        return typeName.startsWith("swap") ? typeName : typeName + Lang.t(" (non reconnu)");
+        return typeName.startsWith("swap") || typeName.contains("(LDM)") ? typeName : typeName + Lang.t(" (non reconnu)");
     }
 
     /** File systems recognized by their boot sector: NTFS, exFAT, FAT. */

@@ -379,17 +379,17 @@ final class Schemes {
             int level = Bin.i32(s, 72);
             String setName = cstr(s, 32, 32);
             long dataOff = Bin.u64(s, 128) * 512, dataSize = Bin.u64(s, 136) * 512;
-            Part p = new Part(name, base + dataOff, Math.min(dataSize, bytes - dataOff), level == 1 ? Lang.t("RAID 1 Linux") : Lang.t("RAID Linux niveau ") + level);
+            Part p = new Part(name, base + dataOff, Math.min(dataSize, bytes - dataOff), Raid.level(level) + Lang.t(" Linux"));
             p.label = setName.isEmpty() ? null : setName;
-            return level == 1 ? p : new Part(name, base, bytes, Lang.t("RAID Linux niveau ") + level + Lang.t(" (membre seul, non lisible)"));
+            return level == 1 ? p : new Part(name, base, bytes, Raid.level(level) + Lang.t(" Linux"));
         }
         long sb90 = ((bytes & ~65535L) - 65536);
         if (sb90 > 0) {
             byte[] s = img.read(base + sb90, 64);
             if (Bin.u32(s, 0) == 0xA92B4EFCL && Bin.u32(s, 4) == 0) {
                 int level = Bin.i32(s, 28);
-                if (level == 1) return new Part(name, base, sb90, Lang.t("RAID 1 Linux (0.90)"));
-                return new Part(name, base, bytes, Lang.t("RAID Linux niveau ") + level + Lang.t(" (membre seul, non lisible)"));
+                if (level == 1) return new Part(name, base, sb90, Raid.level(1) + Lang.t(" Linux"));
+                return new Part(name, base, bytes, Raid.level(level) + Lang.t(" Linux"));
             }
         }
         return null;

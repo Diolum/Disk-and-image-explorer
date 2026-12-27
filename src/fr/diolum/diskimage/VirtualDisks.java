@@ -20,7 +20,7 @@ final class VirtualDisks {
     /** Recognizes the format from the file's bytes. Returns null if none matches. */
     static DiskImage open(File f, int depth) throws IOException {
         if (depth > 16) throw new IOException(Lang.t("chaîne de disques parents trop longue"));
-        RandomAccessFile r = new RandomAccessFile(f, "r");
+        Input r = Input.open(f);
         byte[] head = new byte[512], tail = new byte[512];
         long len;
         try {
@@ -57,15 +57,30 @@ final class VirtualDisks {
     /** Common base: a file, a size, and reads split by block. */
     abstract static class Blocked extends DiskImage {
         final File file;
-        final RandomAccessFile raf;
+        final Input raf;
         private final Handles in;
         long size;
         int blockSize;
         DiskImage parent;
+        /** Decrypts the blocks kept in this file, by the number of their sectors on the disk; null for a clear image. */
+        VolumeCipher cipher;
+
+        /** readBlock, on whole sectors, then their decryption. */
+        private boolean clearBlock(long b, int off, byte[] buf, int bo, int n) throws IOException {
+            int from = off / 512 * 512, to = (off + n + 511) / 512 * 512;
+            byte[] t = new byte[to - from];
+            if (!readBlock(b, from, t, 0, t.length)) return false;
+            // A block without contents is all zeros: VirtualBox does not store it, encrypted or not.
+            boolean empty = true;
+            for (int i = 0; i < t.length && empty; i++) empty = t[i] == 0;
+            if (!empty) cipher.decrypt(t, 0, t.length, (b * blockSize + from) / 512);
+            System.arraycopy(t, off - from, buf, bo, n);
+            return true;
+        }
 
         Blocked(File f) throws IOException {
             file = f;
-            raf = new RandomAccessFile(f, "r");
+            raf = Input.open(f);
             in = new Handles(f);
         }
 
@@ -98,7 +113,7 @@ final class VirtualDisks {
                 }
                 long b = pos / blockSize;
                 int o = (int) (pos % blockSize), n = (int) Math.min(Math.min(len, blockSize - o), size - pos);
-                if (!readBlock(b, o, buf, off, n)) {
+                if (!(cipher != null ? clearBlock(b, o, buf, off, n) : readBlock(b, o, buf, off, n))) {
                     if (parent != null) parent.read(pos, buf, off, n);
                     else Arrays.fill(buf, off, off + n, (byte) 0);
                 }
@@ -202,6 +217,7 @@ final class VirtualDisks {
                     byte[] uuid = Arrays.copyOfRange(h, 0x1A8, 0x1B8);
                     parent = openParent(findVdi(f, uuid), depth);
                 }
+                cipher = Secret.vdi(f);
                 ok = true;
             } finally {
                 if (!ok) close();
@@ -211,14 +227,14 @@ final class VirtualDisks {
         /** VirtualBox finds the parent by its identifier: it is looked for among the neighbouring VDIs. */
         private static File findVdi(File child, byte[] uuid) throws IOException {
             File dir = child.getAbsoluteFile().getParentFile();
-            File[] dirs = { dir, dir.getParentFile(), new File(dir, "Snapshots"),
-                    dir.getParentFile() == null ? null : new File(dir.getParentFile(), "Snapshots") };
+            File[] dirs = { dir, dir.getParentFile(), Input.file(dir, "Snapshots"),
+                    dir.getParentFile() == null ? null : Input.file(dir.getParentFile(), "Snapshots") };
             for (File d : dirs) {
                 File[] list = d == null ? null : d.listFiles();
                 if (list == null) continue;
                 for (File c : list) {
                     if (!c.getName().toLowerCase(Locale.ROOT).endsWith(".vdi") || c.equals(child)) continue;
-                    RandomAccessFile r = new RandomAccessFile(c, "r");
+                    Input r = Input.open(c);
                     try {
                         byte[] h = new byte[512];
                         r.readFully(h);
@@ -346,12 +362,12 @@ final class VirtualDisks {
                 else continue;
                 path = path.replace('\u0000', ' ').trim();
                 File c = new File(path.replace('\\', File.separatorChar));
-                if (!c.isAbsolute() || !c.isFile()) c = new File(dir, path.replace('\\', '/').replaceFirst("^\\./", ""));
-                if (!c.isFile()) c = new File(dir, new File(path.replace('\\', '/')).getName());
+                if (!c.isAbsolute() || !c.isFile()) c = Input.file(dir, path.replace('\\', '/').replaceFirst("^\\./", ""));
+                if (!c.isFile()) c = Input.file(dir, new File(path.replace('\\', '/')).getName());
                 if (c.isFile()) return c;
             }
             String name = new String(dh, 64, 512, StandardCharsets.UTF_16BE).replace('\u0000', ' ').trim();
-            File c = new File(dir, new File(name.replace('\\', '/')).getName());
+            File c = Input.file(dir, new File(name.replace('\\', '/')).getName());
             if (c.isFile()) return c;
             throw new IOException(Lang.t("disque parent du VHD « ") + child.getName() + Lang.t(" » introuvable : ") + name);
         }
@@ -588,7 +604,7 @@ final class VirtualDisks {
                     if (p == null) continue;
                     String path = p.replace('\\', '/');
                     if (shown.isEmpty()) shown = path.substring(path.lastIndexOf('/') + 1);
-                    for (File f : new File[] { new File(path), new File(dir, path), new File(dir, path.substring(path.lastIndexOf('/') + 1)) })
+                    for (File f : new File[] { new File(path), Input.file(dir, path), Input.file(dir, path.substring(path.lastIndexOf('/') + 1)) })
                         if (f.isFile() && !f.getCanonicalFile().equals(child.getCanonicalFile())) return f;
                 }
             }
@@ -631,7 +647,6 @@ final class VirtualDisks {
                 long backOff = be64(h, 8);
                 int backLen = (int) be32(h, 16), bits = (int) be32(h, 20);
                 size = be64(h, 24);
-                if (be32(h, 32) != 0) throw new IOException(Lang.t("image QCOW2 chiffrée, non prise en charge"));
                 if (bits < 9 || bits > 21) throw new IOException(Lang.t("en-tête QCOW2 invalide"));
                 blockSize = 1 << bits;
                 int l1Size = (int) be32(h, 36);
@@ -643,13 +658,14 @@ final class VirtualDisks {
                 extendedL2 = (incompat & 16) != 0;
                 l2Entries = blockSize / (extendedL2 ? 16 : 8);
                 if ((incompat & 4) != 0) dataFile = new Handles(dataFile(f, h));
+                if (be32(h, 32) != 0) decipher(f, h);
                 byte[] t = readAt(l1Off, 8 * l1Size);
                 l1 = new long[l1Size];
                 for (int i = 0; i < l1Size; i++) l1[i] = be64(t, 8 * i) & 0x00FFFFFFFFFFFE00L;
                 if (backOff != 0 && backLen > 0 && backLen < 4096) {
                     String name = new String(readAt(backOff, backLen), StandardCharsets.UTF_8);
                     File p = new File(name);
-                    if (!p.isAbsolute()) p = new File(f.getAbsoluteFile().getParentFile(), name);
+                    if (!p.isAbsolute()) p = Input.file(f.getAbsoluteFile().getParentFile(), name);
                     parent = openParent(p, depth);
                 }
                 ok = true;
@@ -708,8 +724,51 @@ final class VirtualDisks {
         }
 
         private void data(long pos, byte[] buf, int off, int n) throws IOException {
+            if (byPlace != null && (pos % 512 != 0 || n % 512 != 0)) {
+                byte[] t = new byte[(int) ((pos + n + 511) / 512 * 512 - pos / 512 * 512)];
+                data(pos / 512 * 512, t, 0, t.length);
+                System.arraycopy(t, (int) (pos % 512), buf, off, n);
+                return;
+            }
             if (dataFile != null) dataFile.read(pos, buf, off, n);
             else readAt(pos, buf, off, n);
+            if (byPlace != null) byPlace.decrypt(buf, off, n, pos / 512);
+        }
+
+        /** For LUKS inside QCOW2: the sector number is that of the place in the file, not that of the disk. */
+        private VolumeCipher byPlace;
+
+        private void decipher(File f, byte[] h) throws IOException {
+            String what = Lang.t("Image QCOW2");
+            byte[] password = Secret.ask(what);
+            if (be32(h, 32) == 1) {
+                // The old way of QEMU: the first 16 bytes of the password are the key, and nothing tells whether it is right.
+                cipher = VolumeCipher.linuxCbc(Arrays.copyOf(password, 16), 512, 1, true, null);
+                return;
+            }
+            if (be32(h, 32) != 2) throw new IOException(Lang.t("chiffrement QCOW2 inconnu"));
+            byte[] x = extension(h, 0x0537BE77);
+            if (x == null || x.length < 16) throw new IOException(Lang.t("en-tête QCOW2 invalide"));
+            DiskImage raw = new Raw(f, 0, raf.length());
+            try {
+                byPlace = Luks.open(raw, be64(x, 0), password);
+            } finally {
+                raw.close();
+            }
+            if (byPlace == null) throw Secret.refused(what);
+        }
+
+        /** The contents of a header extension, or null. */
+        private byte[] extension(byte[] h, int wanted) throws IOException {
+            long at = version >= 3 ? be32(h, 100) : 72;
+            for (int guard = 0; guard < 64 && at + 8 <= blockSize; guard++) {
+                byte[] x = readAt(at, 8);
+                long type = be32(x, 0), len = be32(x, 4);
+                if (type == 0) break;
+                if ((int) type == wanted && len < 4096) return readAt(at + 8, (int) len);
+                at += 8 + (len + 7) / 8 * 8;
+            }
+            return null;
         }
 
         /** The data file, named in an extension of the header. */
@@ -722,7 +781,7 @@ final class VirtualDisks {
                 if (type == 0x44415441 && len < 4096) {
                     String name = new String(readAt(at + 8, (int) len), StandardCharsets.UTF_8);
                     File dir = f.getAbsoluteFile().getParentFile();
-                    for (File d : new File[] { new File(name), new File(dir, name), new File(dir, new File(name).getName()) }) if (d.isFile()) return d;
+                    for (File d : new File[] { new File(name), Input.file(dir, name), Input.file(dir, new File(name).getName()) }) if (d.isFile()) return d;
                     throw new IOException(Lang.t("fichier de données de l'image QCOW2 introuvable : ") + name);
                 }
                 at += 8 + (len + 7) / 8 * 8;

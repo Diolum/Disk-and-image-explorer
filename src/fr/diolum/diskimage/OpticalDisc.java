@@ -2,9 +2,7 @@ package fr.diolum.diskimage;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -52,7 +50,7 @@ public final class OpticalDisc {
     public final List<Track> tracks = new ArrayList<Track>();
     /** Data tracks seen as 2048-byte sectors, at their number on the disc. */
     public DiskImage image;
-    private final List<RandomAccessFile> opened = new ArrayList<RandomAccessFile>();
+    private final List<Input> opened = new ArrayList<Input>();
 
     private OpticalDisc(File file, String format) {
         this.file = file;
@@ -80,7 +78,7 @@ public final class OpticalDisc {
      * of the tracks on the disc, DAOI/DAOX (disc-at-once) or ETNF/ETN2 (track by track) their position in the file.
      */
     private static OpticalDisc nrg(File f) throws IOException {
-        RandomAccessFile r = new RandomAccessFile(f, "r");
+        Input r = Input.open(f);
         try {
             long len = r.length();
             if (len < 12) return null;
@@ -197,7 +195,7 @@ public final class OpticalDisc {
      * seconds and sectors (75 per second) from the start of the BIN file.
      */
     private static OpticalDisc cue(File f) throws IOException {
-        String text = new String(Files.readAllBytes(f.toPath()), StandardCharsets.ISO_8859_1);
+        String text = new String(Input.all(f), StandardCharsets.ISO_8859_1);
         OpticalDisc d = new OpticalDisc(f, Lang.t("image BIN/CUE"));
         File bin = null;
         long fileBase = 0;          // sector number of the start of the current BIN file
@@ -212,8 +210,8 @@ public final class OpticalDisc {
             if ((m = CUE_FILE.matcher(line)).matches()) {
                 String n = m.group(1) != null ? m.group(1) : m.group(2);
                 File nb = new File(n);
-                if (!nb.isAbsolute()) nb = new File(f.getParentFile(), n);
-                if (!nb.isFile()) nb = new File(f.getParentFile(), new File(n).getName());
+                if (!nb.isAbsolute()) nb = Input.file(f.getParentFile(), n);
+                if (!nb.isFile()) nb = Input.file(f.getParentFile(), new File(n).getName());
                 if (!nb.isFile()) throw new IOException(Lang.t("fichier introuvable, cité par le CUE : ") + n);
                 if (bin != null) fileBase += sectorsOfFile(d, bin);
                 bin = nb;
@@ -290,7 +288,7 @@ public final class OpticalDisc {
      * raw CD image (2352-byte sectors starting with the sync 00 FF...FF 00).
      */
     private static OpticalDisc raw(File f) throws IOException {
-        RandomAccessFile r = new RandomAccessFile(f, "r");
+        Input r = Input.open(f);
         try {
             long len = r.length();
             if (len < 17 * 2048L) return null;
@@ -345,10 +343,10 @@ public final class OpticalDisc {
     // ---------------------------------------------------------------- view as 2048-byte sectors
 
     private void build() throws IOException {
-        Map<File, RandomAccessFile> files = new HashMap<File, RandomAccessFile>();
+        Map<File, Input> files = new HashMap<File, Input>();
         for (Track t : tracks) {
             if (!files.containsKey(t.file)) {
-                RandomAccessFile r = new RandomAccessFile(t.file, "r");
+                Input r = Input.open(t.file);
                 files.put(t.file, r);
                 opened.add(r);
             }
@@ -364,7 +362,7 @@ public final class OpticalDisc {
                 t.mode = 2;
             } else {
                 byte[] h = new byte[16];
-                RandomAccessFile r = files.get(t.file);
+                Input r = files.get(t.file);
                 r.seek(t.fileOffset);
                 r.readFully(h);
                 if (!Arrays.equals(Arrays.copyOf(h, 12), SYNC)) {
@@ -380,12 +378,12 @@ public final class OpticalDisc {
 
     /** Closes the open files. */
     void close() throws IOException {
-        for (RandomAccessFile r : opened) r.close();
+        for (Input r : opened) r.close();
     }
 
     /** Reads a track's raw bytes (whole sectors), for audio tracks. */
     void readRaw(Track t, long pos, byte[] buf, int off, int len) throws IOException {
-        RandomAccessFile r = ((LbaImage) image).files.get(t.file);
+        Input r = ((LbaImage) image).files.get(t.file);
         synchronized (r) {
             long n = Math.max(0, Math.min(len, t.sectors * t.sectorSize - pos));
             if (n > 0) {
@@ -398,10 +396,10 @@ public final class OpticalDisc {
 
     private static final class LbaImage extends DiskImage {
         private final OpticalDisc disc;
-        final Map<File, RandomAccessFile> files;
+        final Map<File, Input> files;
         private final long size;
 
-        LbaImage(OpticalDisc disc, Map<File, RandomAccessFile> files) {
+        LbaImage(OpticalDisc disc, Map<File, Input> files) {
             this.disc = disc;
             this.files = files;
             long end = 0;
@@ -429,7 +427,7 @@ public final class OpticalDisc {
                 } else {
                     // Consecutive sectors of a cooked track: read in one go.
                     if (hit.sectorSize == SECTOR) n = (int) Math.min(len, (hit.startLba + hit.sectors) * SECTOR - pos);
-                    RandomAccessFile r = files.get(hit.file);
+                    Input r = files.get(hit.file);
                     synchronized (r) {
                         r.seek(hit.fileOffset + (lba - hit.startLba) * hit.sectorSize + hit.dataOffset + o);
                         r.readFully(buf, off, n);

@@ -4,7 +4,6 @@ import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -23,7 +22,7 @@ final class Vmdk {
      * when the file is not a tar archive.
      */
     static DiskImage openOva(File f) throws IOException {
-        RandomAccessFile r = new RandomAccessFile(f, "r");
+        Input r = Input.open(f);
         try {
             long pos = 0, len = r.length();
             byte[] h = new byte[512];
@@ -54,7 +53,7 @@ final class Vmdk {
 
     static boolean isDescriptor(File f) {
         try {
-            String s = new String(Files.readAllBytes(f.toPath()), StandardCharsets.ISO_8859_1);
+            String s = new String(Input.all(f), StandardCharsets.ISO_8859_1);
             if (!s.contains("createType")) return false;
             for (String line : s.split("\\r?\\n")) if (EXTENT.matcher(line).matches()) return true;
         } catch (IOException e) {
@@ -76,8 +75,8 @@ final class Vmdk {
         File dir = child.getAbsoluteFile().getParentFile();
         String name = n.group(1);
         File p = new File(name);
-        if (!p.isAbsolute() || !p.isFile()) p = new File(dir, name.replace('\\', '/'));
-        if (!p.isFile()) p = new File(dir, new File(name.replace('\\', '/')).getName());
+        if (!p.isAbsolute() || !p.isFile()) p = Input.file(dir, name.replace('\\', '/'));
+        if (!p.isFile()) p = Input.file(dir, new File(name.replace('\\', '/')).getName());
         if (!p.isFile()) throw new IOException(Lang.t("disque parent de l'instantané VMDK « ") + child.getName() + Lang.t(" » introuvable : ") + name);
         return p;
     }
@@ -105,7 +104,7 @@ final class Vmdk {
     static DiskImage probe(File f, int depth) throws IOException {
         if (f.length() < (1 << 20) && isDescriptor(f)) return openDescriptor(f, depth);
         byte[] h = new byte[4];
-        RandomAccessFile r = new RandomAccessFile(f, "r");
+        Input r = Input.open(f);
         try {
             if (r.length() >= 4) r.readFully(h);
         } finally {
@@ -117,7 +116,7 @@ final class Vmdk {
     static DiskImage openDescriptor(File f) throws IOException { return openDescriptor(f, 0); }
 
     static DiskImage openDescriptor(File f, int depth) throws IOException {
-        String s = new String(Files.readAllBytes(f.toPath()), StandardCharsets.ISO_8859_1);
+        String s = new String(Input.all(f), StandardCharsets.ISO_8859_1);
         List<DiskImage> parts = new ArrayList<DiskImage>();
         long at = 0;
         try {
@@ -126,7 +125,7 @@ final class Vmdk {
                 if (!m.matches()) continue;
                 long sectors = Long.parseLong(m.group(2));
                 String type = m.group(3).toUpperCase();
-                File ext = m.group(4) == null ? null : new File(f.getParentFile(), m.group(4));
+                File ext = m.group(4) == null ? null : Input.file(f.getParentFile(), m.group(4));
                 long offset = m.group(5) == null ? 0 : Long.parseLong(m.group(5));
                 if (type.equals("ZERO")) parts.add(new DiskImage.Zero(sectors * 512));
                 else if (ext == null) throw new IOException(Lang.t("Descripteur VMDK : morceau sans nom de fichier."));
