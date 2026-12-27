@@ -36,9 +36,14 @@ final class BtrfsFs extends FileSystem {
         }
     }
 
+    private final String id;
+
+    @Override String uuid() { return id; }
+
     private BtrfsFs(DiskImage img, long base, byte[] s) throws IOException {
         this.img = img;
         this.base = base;
+        id = uuid(s, 32);
         generation = Bin.u64(s, 72);
         long root = Bin.u64(s, 80), chunkRoot = Bin.u64(s, 88);
         totalBytes = Bin.u64(s, 112);
@@ -187,6 +192,8 @@ final class BtrfsFs extends FileSystem {
         return i;
     }
 
+    @Override boolean parallel() { return true; }
+
     @Override public String typeName() { return "Btrfs"; }
 
     private Entry entry(Entry dir, String name, Ino i) throws IOException {
@@ -273,6 +280,11 @@ final class BtrfsFs extends FileSystem {
                     pos += n;
                     continue;
                 }
+                long whole = Math.min(Math.min(len, ram - off), want - pos);
+                if (whole > 0 && before(out, whole)) {
+                    pos += whole;
+                    continue;
+                }
                 byte[] raw = readLogical(disk, (int) diskLen);
                 data = decompress(raw, comp, (int) ram);
                 skip = off;
@@ -311,7 +323,7 @@ final class BtrfsFs extends FileSystem {
     private void copyLogical(long logical, long n, OutputStream out) throws IOException {
         while (n > 0) {
             int k = (int) Math.min(n, 1 << 20);
-            out.write(readLogical(logical, k));
+            if (!before(out, k)) out.write(readLogical(logical, k));
             logical += k;
             n -= k;
         }

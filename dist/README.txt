@@ -3,16 +3,17 @@ DiskImage Explorer 1.0 (diolum.fr)
 
 Browses, extracts and edits the contents of disk images: virtual disks (VMware,
 VirtualBox, Hyper-V, QEMU, Parallels), Apple images (DMG, sparseimage,
-sparsebundle), forensic images (EnCase E01), raw images of a disk or a partition,
-CD and DVD images, and the disks connected to the computer (internal disk,
+sparsebundle, ASIF), forensic images (EnCase E01), raw images of a disk or a partition
+(compressed or not), CD and DVD images, and the disks connected to the computer (internal disk,
 external disk, USB stick, memory card). It was first written to read SCO
 OpenServer disks (UNIX System V) and also reads disks from Windows, Linux, macOS,
 BSD, Solaris, IRIX, Amiga and Atari machines and VMware ESXi servers.
 
-It is also a recovery tool: deleted file search, lost partition search (deleted
+It is also a recovery tool: disk diagnostic, deleted file search (with the original
+names when possible), lost partition search (deleted
 partition, erased or damaged partition table), copy of a disk or a partition to an
 image file, conversion of an image from one format to another, unlocking of
-BitLocker and encrypted APFS volumes.
+BitLocker, LUKS and encrypted APFS volumes.
 
 By default the image is opened read-only. It is only modified if you turn on the
 "Edit mode" switch and then save your changes. A disk of the computer is never
@@ -73,15 +74,19 @@ Raw image of a disk or partition   .img .raw .bin     yes
                                    .dd .ima
 Split raw image                    .001 .002 ...      no (1)
 VMware (sparse, split, flat)       .vmdk              yes
-VMware compressed, OVA archive     .vmdk .ova         no (1)
+VMware compressed, ESX, OVA        .vmdk .ova         no (1)
 VirtualBox                         .vdi               yes
 Hyper-V, Virtual PC                .vhd               yes
-Hyper-V                            .vhdx              no (1)
-QEMU                               .qcow2 .qcow       no (1)
+Hyper-V                            .vhdx .avhdx       no (1)
+QEMU                               .qcow2 .qcow .qed  no (1)
 Parallels                          .hds in .hdd       no (1)
 Apple disk image (UDIF)            .dmg               no (1)
 Apple sparse image and bundle      .sparseimage       no (1)
                                    .sparsebundle
+Apple ASIF image (macOS 26)        .asif              no (1)
+Android sparse image               .img .simg         no (1)
+Compressed image                   .gz .xz .bz2 .zst  no (1)
+                                   .zip
 EnCase / EWF                       .E01 .s01          no (1)
 Disk of the computer                                  no (1)
 CD or DVD image                    .iso .nrg          no
@@ -90,23 +95,27 @@ CD or DVD image                    .iso .nrg          no
 (1) "Save as a new image" writes the modified disk to a new .vmdk or .img file.
 
 Snapshots (differencing disks) are opened with their parent disk, which must be
-in the same folder. Encrypted DMG images are not read.
+in the same folder. A compressed image is first unpacked to a temporary file,
+deleted when it is closed. Encrypted DMG images are not read.
 
 
 Partition tables and file systems
 ---------------------------------
 Partition tables: MBR (with extended partitions), GPT (the backup copy is used
 when the primary one is damaged), Apple Partition Map, BSD disklabel, Sun and
-Solaris VTOC, SGI, Amiga RDB, Atari AHDI, LVM2 logical volumes (linear), Linux
-software RAID 1, APFS containers, VMware ESXi volume manager, and the SCO Unix
+Solaris VTOC, SGI, Amiga RDB, Atari AHDI, LVM2 logical volumes (linear, striped,
+mirrored, thin with their snapshots), Linux software RAID 1, APFS containers, VMware ESXi volume manager, and the SCO Unix
 partition (type 0x63) with its "divvy" divisions (boot, swap, root, u...).
 
 File systems, read:    HTFS, EAFS, AFS, S51K (SCO), FAT12/16/32, ext2/3/4, NTFS,
                        exFAT, HFS, HFS+, HFSX (Mac OS extended), APFS, UFS1, UFS2, XFS, Btrfs,
+                       F2FS, JFS, ReiserFS 3, Minix 1 to 3, Amiga OFS and FFS,
                        SquashFS 4, cramfs, romfs, VMFS 5 and 6, ISO 9660 (Joliet,
                        Rock Ridge), UDF 1.02 to 2.60, CD audio tracks (as WAV).
 File systems, edited:  FAT12, FAT16, FAT32, ext2, ext3, ext4.
-Recognized, not read:  Linux swap, LUKS, ReFS, F2FS, ZFS, JFS, ReiserFS, Minix.
+Encrypted volumes:     BitLocker, LUKS 1 and 2, APFS (password or key).
+Recognized, not read:  Linux swap, ReFS, ZFS, EROFS, NILFS2.
+NTFS files compressed by Windows are read, including "Compact OS" ones.
 
 
 Using the window
@@ -129,15 +138,59 @@ Create image       copies the disk, the open image or a single partition to a
                    VMDK, VHD or VDI file (empty areas are not stored) or to a raw
                    IMG file. Also the way to convert an image to another format.
                    The image is read back to verify it.
-Recover            searches for deleted files in the free areas (recognized by
-                   their contents: images, documents, archives, programs, disk
-                   images, audio, video), or for lost partitions when a partition
-                   was deleted or the partition table is erased or damaged.
+Mount              makes the open disk, or one of its partitions, appear in the
+                   Finder or in File Explorer, read-only. See "Mounting a
+                   disk" below.
+Recover            Disk diagnostic: installed systems, encrypted or damaged
+                   partitions, incomplete image, lost partitions, number of
+                   deleted files that can be recovered, with a button for the
+                   function that suits each point. It runs by itself when an
+                   image is opened, and its window opens when nothing can be
+                   read.
+                   Deleted files: on NTFS, FAT and exFAT, those that are still
+                   described come back with their name, folder and date; the
+                   others are recognized by their contents in the free areas
+                   (images, documents, archives, programs, disk images, audio,
+                   video).
+                   Lost partitions, when a partition was deleted or the
+                   partition table is erased or damaged.
 Edit mode          in FAT and ext partitions: add files and folders, create a
                    folder, rename, delete. Changes are kept aside until "Save
                    changes"; keep a copy of the image before saving.
 Repair             the only function that writes to a disk of the computer. See
                    "Repairing a disk" below.
+
+
+Mounting a disk, read-only (macOS, Windows)
+-------------------------------------------
+The Mount button (or File, "Mount read-only") makes the open disk appear in the
+Finder or in File Explorer like a USB stick: other programs open its files directly.
+It works with every file system the program reads, unlocked encrypted volumes and
+recovered files included. Mount the whole disk (one folder per partition) or a single
+partition. Nothing can be written to it.
+
+Nothing is installed. The program serves the files to this computer only (127.0.0.1)
+and asks the system to connect with its own tools, so the disk stays mounted as long as
+the program is open. To unmount it sooner: Mount button, "Unmount", or the eject button
+of the Finder on a Mac.
+
+macOS: mounted over NFS in the "DiskImage Explorer" folder of your home folder, without
+an administrator password (over WebDAV in /Volumes if macOS refuses).
+
+Windows: a drive letter (Z:, or the first free one before it) over WebDAV, with Windows'
+WebClient service. The program gets that service started, or offers to do so as
+administrator. Windows refuses files larger than 47.7 MB on such a drive; the program
+offers to raise that limit to 4 GB, the maximum (use Extract for larger files). Windows
+copies a file entirely before opening it. When the program runs as administrator, the
+disk is opened by its network address, without a letter. Microsoft no longer develops
+the WebClient service: it is still in Windows 11, but may go in a future version.
+
+Linux: the program shows a dav:// address to give to the file manager.
+
+Symbolic links stay inside the mounted disk. On Windows, a link to a file is shown as
+that file, and links to folders are left out. Editing and mounting exclude each other.
+Mounting was checked with the NFS client of the Linux kernel and with WebDAV clients,
+not yet on a real Mac nor on a real Windows PC.
 
 
 Repairing a disk
@@ -149,7 +202,9 @@ back to the disk what the program reconstructed:
 
 - the MBR or GPT partition table: the backup GPT copy at the end of the disk is
   written over the damaged primary table (or the reverse), and an erased table is
-  rebuilt from the partitions that were found;
+  rebuilt from the partitions that were found. The backup copy is not written when a
+  partition reaches the end of the disk (incomplete image), and the MBR of a disk that
+  keeps the remains of an old GPT is left alone;
 - boot sectors and superblocks: the backup copy a file system keeps elsewhere
   (last sector for NTFS, internal copy for FAT32 and exFAT, a group's superblock
   for ext2/3/4, end of the volume for HFS+) is written over the destroyed original;
@@ -243,8 +298,8 @@ Afterwards, the virtual machine must use the new disk:
 Keep the old file until the machine starts correctly from the new one.
 
 
-Encrypted volumes: BitLocker and APFS
--------------------------------------
+Encrypted volumes: BitLocker, LUKS and APFS
+-------------------------------------------
 An encrypted volume shows a padlock. Clicking it, or File, "Unlock an encrypted
 volume", opens the prompt. Nothing typed is stored, and the disk stays encrypted.
 
@@ -262,11 +317,16 @@ An unlocked BitLocker volume is read-only. In "Create image", an unlocked
 BitLocker partition is copied decrypted; a locked partition and the whole disk
 are copied as they are, still encrypted.
 
+LUKS (Linux), versions 1 and 2: one of its passwords, or a key file. The volume may
+hold a file system or an LVM group (encrypted Ubuntu, Debian or Fedora
+installations): its logical volumes then appear in the list. AES-XTS and AES-CBC,
+PBKDF2 and Argon2 (which often needs 1 GB of memory). Read-only once unlocked.
+
 APFS: the password of a user of the Mac, or the recovery key. The internal disk
 of a Mac with a T2 chip or Apple Silicon can only be unlocked on that Mac.
 
 Not supported: a BitLocker volume whose only key is in the TPM chip, smart cards
-and certificates, LUKS.
+and certificates, LUKS volumes encrypted with Serpent, Twofish or Camellia.
 
 
 Command line
@@ -274,6 +334,8 @@ Command line
 French and English names of commands and options are both accepted.
 
   java -jar DiskImageExplorer.jar info image
+  java -jar DiskImageExplorer.jar diagnose image
+  java -jar DiskImageExplorer.jar mount image [partition]
   java -jar DiskImageExplorer.jar ls image partition [path]
   java -jar DiskImageExplorer.jar cat image partition path
   java -jar DiskImageExplorer.jar list image partition [file.csv]
@@ -301,7 +363,7 @@ Options added to any command:
   --lost-partitions            also uses the lost partitions found (quick search)
   --password PASSWORD          unlocks encrypted volumes (password or recovery key)
   --ask-password               asks for it on the keyboard, without displaying it
-  --bek-key FILE               BitLocker key file
+  --key-file FILE              BitLocker (.BEK) or LUKS key file
   --language en|fr             language of the messages
 
 A partition is designated by its name (boot, root, u, p1, p2..., track1, lost1...),
@@ -315,6 +377,9 @@ Limits
 - BitLocker was checked against the test volumes of the dissect.fve reader and on
   volumes built with their keys, not on the disk of a real PC nor on a BitLocker
   To Go stick.
+- LUKS was checked on volumes made by cryptsetup and QEMU; F2FS, JFS, ReiserFS 3.6,
+  Minix, Amiga and LVM on volumes filled by the Linux 6.8 kernel; deleted files with
+  their names on volumes written by Linux, not by Windows.
 - Exploring, extracting and editing never write to a disk of the computer; only
   the "Repair the disk" function writes, on request and after confirmation.
 - ext and NTFS enlargement was checked with e2fsck and ntfs-3g on file systems

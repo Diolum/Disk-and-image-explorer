@@ -673,6 +673,16 @@ final class Icons {
                     doc.closePath();
                     g.draw(doc);
                     break;
+                case "mount":
+                    // a disk, and an arrow going up to the computer
+                    g.draw(new RoundRectangle2D.Double(4, 17, 24, 11, 4, 4));
+                    g.fill(new Ellipse2D.Double(22, 21, 3, 3));
+                    g.draw(new Line2D.Double(16, 13.5, 16, 4));
+                    p.moveTo(11.5, 8.5);
+                    p.lineTo(16, 4);
+                    p.lineTo(20.5, 8.5);
+                    g.draw(p);
+                    break;
                 case "partitions":
                     // a disk split into partitions, and a magnifier
                     g.draw(new RoundRectangle2D.Double(3, 6, 24, 11, 3, 3));

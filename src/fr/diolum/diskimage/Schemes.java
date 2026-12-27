@@ -273,148 +273,9 @@ final class Schemes {
 
     // ---------------------------------------------------------------- LVM2
 
-    /** LVM2 physical volume: returns its (linear) logical volumes or null. */
+    /** LVM2 physical volume: returns its logical volumes or null. */
     static List<Part> lvm(DiskImage img, long base, long bytes, List<String> notes) throws IOException {
-        if (bytes < 4096) return null;
-        byte[] label = null;
-        long labelAt = 0;
-        for (int s = 0; s < 4; s++) {
-            byte[] b = img.read(base + s * 512L, 512);
-            if (Bin.latin1(b, 0, 8).equals("LABELONE") && Bin.latin1(b, 24, 8).equals("LVM2 001")) {
-                label = b;
-                labelAt = s * 512L;
-                break;
-            }
-        }
-        if (label == null) return null;
-        long pvh = labelAt + Bin.u32(label, 20);
-        byte[] h = img.read(base + pvh, 512);
-        int p = 40;
-        while (p + 16 <= 512 && Bin.u64(h, p) != 0) p += 16;
-        p += 16;
-        String text = null;
-        while (p + 16 <= 512 && Bin.u64(h, p) != 0) {
-            long mdaOff = Bin.u64(h, p), mdaSize = Bin.u64(h, p + 8);
-            byte[] m = img.read(base + mdaOff, 512);
-            if (Bin.latin1(m, 4, 16).equals(" LVM2 x[5A%r0N*>")) {
-                long off = Bin.u64(m, 40), size = Bin.u64(m, 48);
-                if (size > 0 && size < (16 << 20)) {
-                    byte[] t = new byte[(int) size];
-                    if (off + size <= mdaSize) {
-                        img.read(base + mdaOff + off, t, 0, t.length);
-                    } else {
-                        int first = (int) (mdaSize - off);
-                        img.read(base + mdaOff + off, t, 0, first);
-                        img.read(base + mdaOff + 512, t, first, t.length - first);
-                    }
-                    text = new String(t, StandardCharsets.UTF_8);
-                    break;
-                }
-            }
-            p += 16;
-        }
-        if (text == null) return new ArrayList<Part>();
-        return lvmParse(img, base, text, notes);
-    }
-
-    /** A "name { ... }" block: the contents between the matching braces. */
-    private static String block(String t, int open) {
-        int depth = 0;
-        for (int i = open; i < t.length(); i++) {
-            char c = t.charAt(i);
-            if (c == '"') {
-                i = t.indexOf('"', i + 1);
-                if (i < 0) break;
-            } else if (c == '{') {
-                depth++;
-            } else if (c == '}' && --depth == 0) {
-                return t.substring(open + 1, i);
-            }
-        }
-        return "";
-    }
-
-    /** Direct sub-blocks: name to contents. */
-    private static Map<String, String> children(String t) {
-        Map<String, String> out = new java.util.LinkedHashMap<String, String>();
-        Matcher m = Pattern.compile("([A-Za-z0-9_.+-]+)\\s*\\{").matcher(t);
-        int from = 0;
-        while (m.find(from)) {
-            int open = m.end() - 1;
-            String body = block(t, open);
-            out.put(m.group(1), body);
-            from = open + body.length() + 2;
-            if (from >= t.length()) break;
-        }
-        return out;
-    }
-
-    private static String value(String t, String key) {
-        Matcher m = Pattern.compile("(?m)^\\s*" + Pattern.quote(key) + "\\s*=\\s*(\"[^\"]*\"|[^\\s#]+)").matcher(t);
-        if (!m.find()) return null;
-        String v = m.group(1);
-        return v.startsWith("\"") ? v.substring(1, v.length() - 1) : v;
-    }
-
-    private static List<Part> lvmParse(DiskImage img, long base, String text, List<String> notes) {
-        List<Part> out = new ArrayList<Part>();
-        for (Map.Entry<String, String> vg : children(text).entrySet()) {
-            String body = vg.getValue();
-            String es = value(body, "extent_size");
-            if (es == null) continue;
-            long extent = Long.parseLong(es) * 512;
-            Map<String, Long> peStart = new HashMap<String, Long>();
-            Map<String, String> pvs = children(childBody(body, "physical_volumes"));
-            for (Map.Entry<String, String> pv : pvs.entrySet()) {
-                String ps = value(pv.getValue(), "pe_start");
-                peStart.put(pv.getKey(), ps == null ? 2048 * 512L : Long.parseLong(ps) * 512);
-            }
-            for (Map.Entry<String, String> lv : children(childBody(body, "logical_volumes")).entrySet()) {
-                String lb = lv.getValue();
-                String name = vg.getKey() + "-" + lv.getKey();
-                String status = lb.substring(0, Math.max(0, lb.indexOf('{') < 0 ? lb.length() : lb.indexOf('{')));
-                if (!status.contains("\"VISIBLE\"")) continue; // an internal volume (metadata, spare...)
-                List<long[]> runs = new ArrayList<long[]>();
-                String problem = null;
-                for (Map.Entry<String, String> seg : children(lb).entrySet()) {
-                    if (!seg.getKey().startsWith("segment")) continue;
-                    String sb = seg.getValue();
-                    String type = value(sb, "type");
-                    long startExt = Long.parseLong(value(sb, "start_extent")), count = Long.parseLong(value(sb, "extent_count"));
-                    String sc = value(sb, "stripe_count");
-                    if (!"striped".equals(type) || (sc != null && !sc.equals("1"))) {
-                        problem = Lang.t("volume « ") + type + (sc != null && !sc.equals("1") ? String.format(Lang.t(" sur %s disques"), sc) : "") + Lang.t(" » non pris en charge");
-                        break;
-                    }
-                    Matcher m = Pattern.compile("stripes\\s*=\\s*\\[\\s*\"([^\"]+)\"\\s*,\\s*(\\d+)").matcher(sb);
-                    if (!m.find()) {
-                        problem = Lang.t("segment illisible");
-                        break;
-                    }
-                    Long pe = peStart.get(m.group(1));
-                    if (pe == null || pvs.size() > 1) {
-                        problem = Lang.t("volume réparti sur plusieurs disques physiques");
-                        break;
-                    }
-                    runs.add(new long[] { startExt * extent, base + pe + Long.parseLong(m.group(2)) * extent, count * extent });
-                }
-                if (problem != null || runs.isEmpty()) {
-                    notes.add("LVM " + name + Lang.t(" : ") + (problem == null ? Lang.t("vide") : problem));
-                    out.add(new Part(name, base, 0, "LVM (" + (problem == null ? Lang.t("vide") : problem) + ")"));
-                    continue;
-                }
-                Mapped mi = new Mapped(img, runs, name);
-                Part part = new Part(name, runs.get(0)[1], mi.size(), Lang.t("volume LVM"));
-                part.image = mi;
-                out.add(part);
-            }
-        }
-        return out;
-    }
-
-    private static String childBody(String body, String name) {
-        Matcher m = Pattern.compile(Pattern.quote(name) + "\\s*\\{").matcher(body);
-        return m.find() ? block(body, m.end() - 1) : "";
+        return Lvm.read(img, base, bytes, notes);
     }
 
     /** An image made of pieces of another image (LVM logical volume). */
@@ -444,6 +305,9 @@ final class Schemes {
         @Override public long size() { return size; }
 
         @Override public String description() { return Lang.t("volume logique ") + name; }
+
+        /** Position of the first piece on the source. */
+        long first() { return physical[0]; }
 
         /**
          * The sectors this mapping redirects, as {targetOnSource, bytesFrom, length}: where a backup copy is read

@@ -74,6 +74,11 @@ public final class AudioFs extends FileSystem {
         long written = 44;
         for (long s = 0; s < track.sectors && written < total; s += 256) {
             int n = (int) Math.min(256, track.sectors - s);
+            long whole = Math.min((long) n * SECTOR, total - written);
+            if (before(out, whole)) {
+                written += whole;
+                continue;
+            }
             disc.readRaw(track, s * track.sectorSize, buf, 0, n * track.sectorSize);
             for (int i = 0; i < n && written < total; i++) {
                 int w = (int) Math.min(SECTOR, total - written);

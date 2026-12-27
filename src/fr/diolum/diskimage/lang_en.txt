@@ -637,26 +637,11 @@
 "BitLocker (chiffré, informations de clés illisibles)"
 "BitLocker (encrypted, key information unreadable)"
 
-"LUKS (chiffré, non pris en charge)"
-"LUKS (encrypted, not supported)"
-
 "LVM (non pris en charge)"
 "LVM (not supported)"
 
 "ReFS (non pris en charge)"
 "ReFS (not supported)"
-
-"F2FS (non pris en charge)"
-"F2FS (not supported)"
-
-"Minix (non pris en charge)"
-"Minix (not supported)"
-
-"JFS (non pris en charge)"
-"JFS (not supported)"
-
-"ReiserFS (non pris en charge)"
-"ReiserFS (not supported)"
 
 "ZFS (non pris en charge)"
 "ZFS (not supported)"
@@ -693,9 +678,6 @@
 
 "Fichier introuvable : "
 "File not found: "
-
-"Format VMDK ESX (COWD) non pris en charge."
-"ESX VMDK format (COWD) not supported."
 
 "Aucun disque VMDK trouvé dans l'archive OVA."
 "No VMDK disk found in the OVA archive."
@@ -958,9 +940,6 @@
 "Déverrouiller un volume chiffré..."
 "Unlock an encrypted volume..."
 
-"Récupérer des fichiers effacés ou des partitions perdues"
-"Recover deleted files or lost partitions"
-
 "Extraire la sélection..."
 "Extract selection..."
 
@@ -1066,12 +1045,6 @@
 "<html><div style='width:430px'>Les fichiers effacés restent souvent sur le disque tant que leur place "
 "<html><div style='width:430px'>Deleted files often remain on the disk until their space "
 
-"n'a pas été réutilisée. La recherche parcourt les zones libres et reconnaît les fichiers à leur contenu. Les noms "
-"is reused. The search scans the free areas and recognizes files by their contents. The original "
-
-"d'origine sont perdus : les fichiers retrouvés sont rangés par type. Le disque n'est pas modifié.</div></html>"
-"names are lost: recovered files are sorted by type. The disk is not modified.</div></html>"
-
 "ZONE À PARCOURIR"
 "AREA TO SCAN"
 
@@ -1152,9 +1125,6 @@
 
 "Ce disque ne contient pas de volume chiffré à déverrouiller.\nLes volumes BitLocker et APFS "
 "This disk has no encrypted volume to unlock.\nBitLocker and encrypted APFS "
-
-"chiffrés se déverrouillent ici ; LUKS n'est pas pris en charge."
-"volumes can be unlocked here; LUKS is not supported."
 
 "Volume à déverrouiller :"
 "Volume to unlock:"
@@ -1497,9 +1467,6 @@
 
 "Explore, extrait et modifie les images de disque : disques virtuels (VMDK, VDI, VHD, VHDX,\n"
 "Browses, extracts and edits disk images: virtual disks (VMDK, VDI, VHD, VHDX,\n"
-
-"QCOW2, Parallels, DMG, E01...), images brutes, CD et DVD (ISO, NRG, BIN/CUE),\n"
-"QCOW2, Parallels, DMG, E01...), raw images, CDs and DVDs (ISO, NRG, BIN/CUE),\n"
 
 "avec leurs partitions (MBR, GPT, Apple, BSD, Sun, SGI, Amiga, Atari, LVM, SCO)\n"
 "with their partitions (MBR, GPT, Apple, BSD, Sun, SGI, Amiga, Atari, LVM, SCO)\n"
@@ -1867,9 +1834,6 @@
 "  « Enregistrer sous une nouvelle image » crée un nouveau fichier .vmdk ou .img.\n\n"
 "  “Save as a new image” creates a new .vmdk or .img file.\n\n"
 
-"Volumes chiffrés (BitLocker, APFS)\n"
-"Encrypted volumes (BitLocker, APFS)\n"
-
 "  Un volume chiffré porte un cadenas. Un clic dessus, ou Fichier, Déverrouiller un volume\n"
 "  An encrypted volume shows a padlock. Clicking it, or File, Unlock an encrypted\n"
 
@@ -1879,26 +1843,11 @@
 "  48 chiffres ou fichier de clé .BEK ; le mot de passe de la session Windows ne convient\n"
 "  or .BEK key file; the Windows account password will not\n"
 
-"  pas. APFS : mot de passe d'un utilisateur ou clé de secours. Rien n'est gardé et le\n"
-"  work. APFS: a user's password or the recovery key. Nothing is kept and the\n"
-
-"  disque reste chiffré. Le disque interne d'un Mac à puce T2 ou Apple Silicon ne se\n"
-"  disk stays encrypted. The internal disk of a Mac with a T2 chip or Apple Silicon can\n"
-
-"  déverrouille que sur ce Mac.\n"
-"  only be unlocked on that Mac.\n"
-
-"  Créer image : une partition BitLocker déverrouillée est copiée déchiffrée ; une\n"
-"  Create image: an unlocked BitLocker partition is copied decrypted; a\n"
-
 "  partition verrouillée et le disque entier restent chiffrés dans l'image.\n\n"
 "  locked partition and the whole disk stay encrypted in the image.\n\n"
 
 "Récupérer des fichiers effacés (bouton Récupérer)\n"
 "Recovering deleted files (Recover button)\n"
-
-"  La recherche parcourt les zones libres du disque et reconnaît les fichiers à leur\n"
-"  The search scans the free areas of the disk and recognizes files by their\n"
 
 "  contenu : images, documents, archives, programmes, images de disque, audio, vidéo.\n"
 "  contents: images, documents, archives, programs, disk images, audio, video.\n"
@@ -2218,20 +2167,11 @@
 "Explore, extrait et modifie les images de disque : disques virtuels (VMDK, OVA, VDI, VHD, VHDX,"
 "Browses, extracts and edits disk images: virtual disks (VMDK, OVA, VDI, VHD, VHDX,"
 
-"QCOW2, Parallels), images Apple (DMG, sparseimage, sparsebundle), EnCase (E01), images brutes,"
-"QCOW2, Parallels), Apple images (DMG, sparseimage, sparsebundle), EnCase (E01), raw images,"
-
-"CD et DVD (ISO, NRG, BIN/CUE), et les disques de l'ordinateur (droits d'administrateur)."
-"CDs and DVDs (ISO, NRG, BIN/CUE), and the disks of the computer (administrator rights)."
-
 "  java -jar DiskImageExplorer.jar                              interface graphique"
 "  java -jar DiskImageExplorer.jar                            graphical interface"
 
 "  java -jar DiskImageExplorer.jar image [partition:/chemin]    interface graphique, image ouverte"
 "  java -jar DiskImageExplorer.jar image [partition:/path]    graphical interface, image opened"
-
-"  java -jar DiskImageExplorer.jar info image                   partitions trouvées"
-"  java -jar DiskImageExplorer.jar info image                 partitions found"
 
 "  java -jar DiskImageExplorer.jar ls image partition [chemin]  contenu d'un dossier"
 "  java -jar DiskImageExplorer.jar ls image partition [path]  contents of a folder"
@@ -2257,9 +2197,6 @@
 "  java -jar DiskImageExplorer.jar recuperer image dossier [partition] [--tout]"
 "  java -jar DiskImageExplorer.jar recover image folder [partition] [--all]"
 
-"                                                             fichiers effacés retrouvés dans les zones libres"
-"                                                             deleted files found in the free areas"
-
 "  java -jar DiskImageExplorer.jar partitions image [--approfondi]"
 "  java -jar DiskImageExplorer.jar partitions image [--deep]"
 
@@ -2283,12 +2220,6 @@
 
 "                                                             d'une image (format d'après l'extension)"
 "                                                             of an image (format from the extension)"
-
-"  --demander-mot-de-passe, --mot-de-passe MOTDEPASSE ou --cle-bek FICHIER, ajouté à une commande :"
-"  --ask-password, --password PASSWORD or --bek-key FILE, added to a command:"
-
-"                                                             déverrouille les volumes BitLocker et APFS chiffrés"
-"                                                             unlocks BitLocker and encrypted APFS volumes"
 
 "                                                             (mot de passe ou clé de récupération de 48 chiffres)"
 "                                                             (password or 48-digit recovery key)"
@@ -2833,9 +2764,6 @@
 "métadonnées VHDX introuvables"
 "VHDX metadata not found"
 
-"disque de différences VHDX non pris en charge"
-"VHDX differencing disk not supported"
-
 "métadonnées VHDX incomplètes"
 "incomplete VHDX metadata"
 
@@ -2848,14 +2776,8 @@
 "en-tête QCOW2 invalide"
 "invalid QCOW2 header"
 
-"image QCOW2 à fichier de données externe, non prise en charge"
-"QCOW2 image with an external data file, not supported"
-
 "image QCOW2 compressée par une méthode inconnue ("
 "QCOW2 image compressed with an unknown method ("
-
-"image QCOW2 à sous-clusters, non prise en charge"
-"QCOW2 image with subclusters, not supported"
 
 "cluster QCOW2 compressé endommagé"
 "damaged compressed QCOW2 cluster"
@@ -2997,9 +2919,6 @@
 
 "Fichier %s"
 "%s file"
-
-" sur %s disques"
-" on %s disks"
 
 " : "
 ": "
@@ -3997,3 +3916,777 @@
 
 "Logiciel libre, sous licence GNU GPL version 3 (fichier LICENSE).\n"
 "Free software, under the GNU GPL version 3 license (LICENSE file).\n"
+
+"description illisible"
+"unreadable description"
+
+"XFS, Btrfs, F2FS, JFS, ReiserFS, UFS, Minix, Amiga, SquashFS, ISO 9660, UDF...),\n"
+"XFS, Btrfs, F2FS, JFS, ReiserFS, UFS, Minix, Amiga, SquashFS, ISO 9660, UDF...),\n"
+
+"Rien n'est reconnu sur ce disque, et la recherche rapide n'a pas trouvé de partition perdue."
+"Nothing is recognized on this disk, and the quick search found no lost partition."
+
+"fichiers effacés"
+"deleted files"
+
+" Mo de mémoire, "
+" MB of memory, "
+
+"contenu rangé dans une image WIM de Windows (WIMBoot), non pris en charge"
+"contents kept in a Windows WIM image (WIMBoot), not supported"
+
+"fonction de hachage non prise en charge : "
+"unsupported hash function: "
+
+"Aucun fichier effacé retrouvé avec son nom dans "
+"No deleted file found with its name in "
+
+"Windows 3 ou antérieur"
+"Windows 3 or earlier"
+
+" à la fin."
+" at the end."
+
+" a priori intacts"
+" probably intact"
+
+" décompressés"
+" unpacked"
+
+"Système Linux ou Unix"
+"Linux or Unix system"
+
+", machine « "
+", machine “"
+
+" fichier effacé encore récupérable, avec son nom."
+" deleted file can still be recovered, with its name."
+
+"Fichiers effacés..."
+"Deleted files..."
+
+"(droits d'administrateur)."
+"(administrator rights)."
+
+"Diagnostic, fichiers effacés, partitions perdues, réparation"
+"Diagnostic, deleted files, lost partitions, repair"
+
+"Son début est peut-être endommagé : la recherche des partitions perdues sait utiliser les copies de secours."
+"Its start may be damaged: the lost-partition search can use the backup copies."
+
+"bloc d'en-tête Amiga invalide : "
+"invalid Amiga header block: "
+
+"Lancer la recherche des fichiers effacés sur tout le disque."
+"Start the deleted-file search on the whole disk."
+
+"décompression de l'image impossible : "
+"the image could not be unpacked: "
+
+"Le disque n'est pas modifié.</div></html>"
+"The disk is not modified.</div></html>"
+
+"image fermée"
+"image closed"
+
+"Partition perdue trouvée : "
+"Lost partition found: "
+
+"Fichiers effacés de "
+"Deleted files of "
+
+"arbre JFS endommagé"
+"damaged JFS tree"
+
+"fichier compressé par Windows : données compressées introuvables"
+"file compressed by Windows: compressed data not found"
+
+" : chiffrée ("
+": encrypted ("
+
+"                                                             fichiers effacés : avec leur nom (NTFS, FAT, exFAT),"
+"                                                             deleted files: with their names (NTFS, FAT, exFAT),"
+
+"Décompression de "
+"Unpacking "
+
+"disque parent du VHDX « "
+"parent disk of the VHDX “"
+
+"chiffrement "
+"encryption "
+
+"un volume LUKS déverrouillé est en lecture seule"
+"an unlocked LUKS volume is read-only"
+
+"Partition"
+"Partition"
+
+" (image Android « sparse », "
+" (Android sparse image, "
+
+"F2FS : taille de bloc non prise en charge"
+"F2FS: unsupported block size"
+
+" tours"
+" rounds"
+
+" : volume avec cache, lu sans lui ; les dernières écritures peuvent manquer"
+": cached volume, read without its cache; the last writes may be missing"
+
+"Partitions perdues..."
+"Lost partitions..."
+
+"leur dossier. Les autres sont reconnus à leur contenu dans les zones libres et rangés par type, sans leur nom. "
+"their folder. The others are recognized by their contents in the free areas and sorted by type, without their names. "
+
+"Réparer..."
+"Repair..."
+
+"Le contenu se lit quand même ; « Réparer le disque » réécrit une table correcte."
+"The contents can be read anyway; “Repair the disk” writes a correct table again."
+
+"fichier de clé trop grand : 8 Mo au plus"
+"key file too large: 8 MB at most"
+
+"ReiserFS (endommagé)"
+"ReiserFS (damaged)"
+
+"La recherche des partitions perdues les ajoute à la liste et permet d'en extraire les fichiers."
+"The lost-partition search adds them to the list, so that their files can be extracted."
+
+" fichiers effacés retrouvés avec leur nom dans "
+" deleted files found with their names in "
+
+" (image compressée "
+" (compressed image, "
+
+" (VMDK ESXi seSparse, disque de "
+" (ESXi seSparse VMDK, disk of "
+
+" : il lui manque "
+": missing "
+
+"texte JSON invalide au caractère "
+"invalid JSON text at character "
+
+"en-tête QCOW invalide"
+"invalid QCOW header"
+
+"Refaire la copie du disque si c'est possible ; les fichiers situés dans la partie manquante sont perdus."
+"Copy the disk again if possible; the files located in the missing part are lost."
+
+" fichiers effacés encore récupérables, avec leur nom."
+" deleted files can still be recovered, with their names."
+
+" (QCOW version 1, disque de "
+" (QCOW version 1, disk of "
+
+"Longueur des noms"
+"Length of names"
+
+"en-tête ASIF invalide"
+"invalid ASIF header"
+
+"JFS (endommagé)"
+"JFS (damaged)"
+
+"en-tête QED invalide"
+"invalid QED header"
+
+", instantané de "
+", snapshot of "
+
+"mot de passe refusé par ce volume LUKS"
+"password rejected by this LUKS volume"
+
+" mot de passe ou clé enregistré. "
+" password or key registered. "
+
+"En partie écrasés"
+"Partly overwritten"
+
+" caractères"
+" characters"
+
+"AmigaOS (volume amorçable)"
+"AmigaOS (bootable volume)"
+
+"fichier de données de l'image QCOW2 introuvable : "
+"data file of the QCOW2 image not found: "
+
+"Lecture de la MFT"
+"Reading the MFT"
+
+"Cette partition prolonge le groupe LVM "
+"This partition extends the LVM group "
+
+"Déverrouiller..."
+"Unlock..."
+
+" (VMDK ESX, disque de "
+" (ESX VMDK, disk of "
+
+"données compressées endommagées"
+"damaged compressed data"
+
+"Diagnostic du disque..."
+"Disk diagnostic..."
+
+"Diagnostic du disque"
+"Disk diagnostic"
+
+"fichier compressé incomplet"
+"incomplete compressed file"
+
+"Les fichiers se lisent ; les dernières écritures avant l'arrêt peuvent manquer."
+"The files can be read; the last writes before the stop may be missing."
+
+"disque parent de l'instantané VMDK « "
+"parent disk of the VMDK snapshot “"
+
+"Diagnostic terminé."
+"Diagnostic finished."
+
+" problèmes trouvés sur ce disque"
+" problems found on this disk"
+
+"F2FS : aucun point de contrôle valide"
+"F2FS: no valid checkpoint"
+
+"fichier de clé refusé par ce volume LUKS"
+"key file rejected by this LUKS volume"
+
+"description de fichier introuvable"
+"file description not found"
+
+"La place gagnée est inutilisée tant qu'une partition n'est pas agrandie."
+"The extra space stays unused until a partition is enlarged."
+
+"                                                             déverrouille les volumes BitLocker, LUKS et APFS chiffrés"
+"                                                             unlocks encrypted BitLocker, LUKS and APFS volumes"
+
+"EROFS (non pris en charge)"
+"EROFS (not supported)"
+
+", jamais formatée (vide)."
+", never formatted (empty)."
+
+"Recherche rapide des partitions perdues"
+"Quick search for lost partitions"
+
+"un volume LVM léger (thin) est en lecture seule"
+"a thin LVM volume is read-only"
+
+"dossier inconnu "
+"unknown folder "
+
+"ce volume LVM est un miroir : le modifier ici désaccorderait ses copies"
+"this LVM volume is a mirror: modifying it here would put its copies out of step"
+
+"Voir les fichiers"
+"Show the files"
+
+"QCOW2, Parallels, DMG, E01...), images brutes ou compressées, CD et DVD (ISO, NRG, BIN/CUE),\n"
+"QCOW2, Parallels, DMG, E01...), raw or compressed images, CDs and DVDs (ISO, NRG, BIN/CUE),\n"
+
+"Fichiers effacés retrouvés"
+"Deleted files found"
+
+"numéro d'inode invalide : "
+"invalid inode number: "
+
+"compression F2FS inconnue : "
+"unknown F2FS compression: "
+
+"fenêtre Zstandard trop grande : "
+"Zstandard window too large: "
+
+"Minix (endommagé)"
+"Minix (damaged)"
+
+" à la fin, l'image est plus courte que le disque d'origine"
+" at the end, the image is shorter than the original disk"
+
+"tous ses mots de passe ont été effacés de l'en-tête : sa clé n'existe plus"
+"all its passwords were erased from the header: its key no longer exists"
+
+"données compressées par Windows endommagées"
+"damaged Windows-compressed data"
+
+"« Réparer le disque » peut remettre la copie en place."
+"“Repair the disk” can put the copy back in place."
+
+"Support d'installation de Windows"
+"Windows installation media"
+
+"bloc de données Amiga invalide : "
+"invalid Amiga data block: "
+
+"jusqu'à "
+"up to "
+
+"Diagnostic de "
+"Diagnostic of "
+
+"Entrez l'un de ses mots de passe."
+"Enter one of its passwords."
+
+"Impossible à déverrouiller ici : "
+"Cannot be unlocked here: "
+
+" problème trouvé sur ce disque"
+" problem found on this disk"
+
+"chiffrés se déverrouillent ici, ainsi que les volumes LUKS de Linux."
+"volumes are unlocked here, and so are the LUKS volumes of Linux."
+
+"non démonté proprement (journal à rejouer)"
+"not cleanly unmounted (journal to be replayed)"
+
+"il contient des données de contrôle d'intégrité (dm-integrity), non prises en charge"
+"it contains integrity data (dm-integrity), not supported"
+
+"JFS invalide"
+"invalid JFS"
+
+"lien physique en boucle"
+"hard link loop"
+
+"Amorçage de Raspberry Pi"
+"Raspberry Pi boot partition"
+
+"Si elle ne donne rien, les fichiers peuvent être reconnus à leur contenu."
+"If it finds nothing, files can still be recognized by their contents."
+
+" bits, non pris en charge"
+" bits, not supported"
+
+" passes"
+" passes"
+
+"ouvrir les fichiers pour vérifier leur contenu : un fichier intact d'après le système de fichiers a pu être écrasé puis effacé"
+"open the files to check their contents: a file intact according to the file system may have been overwritten, then deleted"
+
+"Emplacement de clé "
+"Key slot "
+
+"F2FS (endommagé)"
+"F2FS (damaged)"
+
+"lecture interrompue"
+"reading interrupted"
+
+"Fichier de clé..."
+"Key file..."
+
+"réglages Argon2 invalides"
+"invalid Argon2 settings"
+
+"F2FS : point de contrôle invalide"
+"F2FS: invalid checkpoint"
+
+"La déverrouiller avec son mot de passe ou sa clé pour lire son contenu."
+"Unlock it with its password or key to read its contents."
+
+"méthode de calcul de clé inconnue : "
+"unknown key derivation method: "
+
+"emplacement de clé LUKS invalide"
+"invalid LUKS key slot"
+
+"  java -jar DiskImageExplorer.jar diagnostic image             problèmes du disque et ce qui peut être fait"
+"  java -jar DiskImageExplorer.jar diagnose image               problems of the disk and what can be done"
+
+" (image ASIF Apple, disque de "
+" (Apple ASIF image, disk of "
+
+"Windows 95, 98 ou Me"
+"Windows 95, 98 or Me"
+
+"n'a pas été réutilisée. Sur NTFS, FAT et exFAT, ceux dont la description existe encore reviennent avec leur nom et "
+"has not been reused. On NTFS, FAT and exFAT, those whose description still exists come back with their name and "
+
+"DIAGNOSTIC"
+"DIAGNOSTIC"
+
+"liste de blocs interrompue"
+"broken block list"
+
+" : son secteur de démarrage est détruit, sa copie de secours est utilisée. Windows ou macOS ne la montent plus."
+": its boot sector is destroyed, its backup copy is used. Windows or macOS no longer mount it."
+
+"Fichier de clé LUKS"
+"LUKS key file"
+
+"ou compressées (gz, xz, bz2, zst, zip), CD et DVD (ISO, NRG, BIN/CUE), et les disques de l'ordinateur"
+"or compressed ones (gz, xz, bz2, zst, zip), CDs and DVDs (ISO, NRG, BIN/CUE), and the computer's disks"
+
+"LUKS (chiffré, en-tête illisible)"
+"LUKS (encrypted, unreadable header)"
+
+"Le calcul de la clé demande "
+"Computing the key takes "
+
+" : le dossier principal ne se lit pas ("
+": the main folder cannot be read ("
+
+" : voir Fichier, Diagnostic du disque"
+": see File, Disk diagnostic"
+
+"chiffré_"
+"encrypted_"
+
+" Mo de mémoire. "
+" MB of memory. "
+
+" après son partitionnement."
+" after it was partitioned."
+
+"avec leur nom"
+"with their names"
+
+"  --demander-mot-de-passe, --mot-de-passe MOTDEPASSE ou --fichier-cle FICHIER, ajouté à une commande :"
+"  --ask-password, --password PASSWORD or --key-file FILE, added to a command:"
+
+"Diagnostic"
+"Diagnostic"
+
+"NILFS2 (non pris en charge)"
+"NILFS2 (not supported)"
+
+"Contenu a priori intact"
+"Contents probably intact"
+
+"son chiffrement était en cours de changement (cryptsetup reencrypt) : terminer l'opération sous Linux"
+"its encryption was being changed (cryptsetup reencrypt): finish the operation under Linux"
+
+"Ouverture interrompue."
+"Opening interrupted."
+
+"en partie écrasés"
+"partly overwritten"
+
+", déjà lu depuis une autre partition"
+", already read from another partition"
+
+"volume LUKS déverrouillé"
+"unlocked LUKS volume"
+
+" mots de passe ou clés enregistrés. "
+" passwords or keys registered. "
+
+"une image compressée ne peut pas être modifiée sur place"
+"a compressed image cannot be modified in place"
+
+"y compris chiffrés (BitLocker, LUKS, APFS).\n\n"
+"including encrypted ones (BitLocker, LUKS, APFS).\n\n"
+
+"Système installé"
+"Installed system"
+
+"Aucun problème trouvé."
+"No problem found."
+
+"La copie de secours de la table GPT n'est pas à la fin du disque : le disque a été agrandi de "
+"The backup copy of the GPT table is not at the end of the disk: the disk was enlarged by "
+
+"ReiserFS invalide"
+"invalid ReiserFS"
+
+"Identifiant : "
+"Identifier: "
+
+"cette partition n'est pas lisible"
+"this partition is not readable"
+
+"image QCOW chiffrée, non prise en charge"
+"encrypted QCOW image, not supported"
+
+" fichiers effacés retrouvés avec leur nom, dont "
+" deleted files found with their names, including "
+
+"QCOW, QED, Parallels), images Apple (DMG, sparseimage, sparsebundle, ASIF), EnCase (E01), images brutes"
+"QCOW, QED, Parallels), Apple images (DMG, sparseimage, sparsebundle, ASIF), EnCase (E01), raw images"
+
+"                                                             puis d'après leur contenu dans les zones libres"
+"                                                             then by their contents in the free areas"
+
+"en-tête d'image Android invalide"
+"invalid Android image header"
+
+"registre Windows illisible"
+"unreadable Windows registry"
+
+"La recherche des partitions perdues l'ajoute à la liste et permet d'en extraire les fichiers."
+"The lost-partition search adds it to the list, so that its files can be extracted."
+
+", journal non rejoué"
+", log not replayed"
+
+"arbre ReiserFS endommagé (bloc "
+"damaged ReiserFS tree (block "
+
+", au secteur "
+", at sector "
+
+"Lancer la recherche approfondie des partitions perdues, qui examine tous les secteurs."
+"Start the deep lost-partition search, which examines every sector."
+
+"arbre ReiserFS endommagé (morceaux de fichier qui se recouvrent)"
+"damaged ReiserFS tree (overlapping file pieces)"
+
+"L'image est incomplète : il manque "
+"The image is incomplete: missing "
+
+"en-tête LUKS2 incomplet : "
+"incomplete LUKS2 header: "
+
+" fichiers effacés retrouvés avec leur nom."
+" deleted files found with their names."
+
+" : réserve de volumes légers (thin pool)"
+": thin pool"
+
+" fichiers effacés retrouvés avec leur nom, "
+" deleted files found with their names, "
+
+"ce mot de passe est protégé par Argon2, qui demande "
+"this password is protected by Argon2, which needs "
+
+"Copier le rapport"
+"Copy the report"
+
+"métadonnées de volumes légers (thin) illisibles"
+"unreadable thin volume metadata"
+
+"  java -jar DiskImageExplorer.jar info image                   partitions et systèmes trouvés"
+"  java -jar DiskImageExplorer.jar info image                   partitions and systems found"
+
+"Le début du disque ne se lit pas : "
+"The start of the disk cannot be read: "
+
+" du disque ne sont dans aucune partition lisible."
+" of the disk are not in any readable partition."
+
+"Essayer la recherche des fichiers effacés sur tout le disque."
+"Try the deleted-file search on the whole disk."
+
+"Une ancienne partition peut s'y trouver : lancer la recherche des partitions perdues."
+"An old partition may be there: start the lost-partition search."
+
+"ce volume LVM est fait de morceaux de sortes différentes : il est en lecture seule ici"
+"this LVM volume is made of pieces of different kinds: it is read-only here"
+
+" de mémoire libre : fermer d'autres programmes, puis recommencer"
+" of free memory: close other programs, then try again"
+
+"fichier dédupliqué par Windows Server, contenu rangé dans le magasin de déduplication"
+"file deduplicated by Windows Server, contents kept in the deduplication store"
+
+"il est chiffré par le disque lui-même (OPAL)"
+"it is encrypted by the disk itself (OPAL)"
+
+" avec une clé de "
+" with a key of "
+
+"fichier OneDrive resté en ligne, contenu absent du disque"
+"OneDrive file kept online, contents not on the disk"
+
+" (QED, disque de "
+" (QED, disk of "
+
+"illisible_"
+"unreadable_"
+
+" sur le disque du dossier "
+" on the disk of folder "
+
+"ce volume LVM a un cache : il ne peut pas être modifié ici"
+"this LVM volume has a cache: it cannot be modified here"
+
+"Diagnostic du disque (menu Fichier, ou bouton Récupérer)\n"
+"Disk diagnostic (File menu, or Recover button)\n"
+
+"  Donne le système installé, les partitions chiffrées, abîmées ou perdues, une image\n"
+"  Shows the installed system, the encrypted, damaged or lost partitions, an incomplete\n"
+
+"  incomplète et les fichiers effacés récupérables, avec un bouton pour chaque cas.\n\n"
+"  image and the deleted files that can be recovered, with a button for each case.\n\n"
+
+"Volumes chiffrés (BitLocker, LUKS, APFS)\n"
+"Encrypted volumes (BitLocker, LUKS, APFS)\n"
+
+"  pas. LUKS : mot de passe ou fichier de clé. APFS : mot de passe d'un utilisateur ou\n"
+"  work. LUKS: password or key file. APFS: a user's password or the recovery key.\n"
+
+"  clé de secours. Rien n'est gardé et le disque reste chiffré. Le disque interne d'un\n"
+"  Nothing is kept and the disk stays encrypted. The internal disk of a Mac with a T2\n"
+
+"  Mac à puce T2 ou Apple Silicon ne se déverrouille que sur ce Mac.\n"
+"  chip or Apple Silicon can only be unlocked on that Mac.\n"
+
+"  Créer image : une partition BitLocker ou LUKS déverrouillée est copiée déchiffrée ; une\n"
+"  Create image: an unlocked BitLocker or LUKS partition is copied decrypted; a\n"
+
+"  Sur NTFS, FAT et exFAT, les fichiers encore décrits par le système de fichiers\n"
+"  On NTFS, FAT and exFAT, the files still described by the file system come back with\n"
+
+"  reviennent avec leur nom, leur dossier et leur date. La recherche parcourt ensuite\n"
+"  their name, folder and date. The search then goes through the free areas of the\n"
+
+"  les zones libres du disque et reconnaît les autres fichiers à leur\n"
+"  disk and recognizes the other files by their\n"
+
+"Il manque "
+"Missing: "
+
+" à la fin de l'image, d'après la taille du système de fichiers"
+" at the end of the image, according to the size of the file system"
+
+" : absente, l'image est plus courte que le disque d'origine"
+": absent, the image is shorter than the original disk"
+
+"Le service WebClient de Windows (client WebDAV) est absent : ce Windows ne sait pas monter le disque."
+"Windows' WebClient service (WebDAV client) is missing: this Windows cannot mount the disk."
+
+"Plus tard"
+"Later"
+
+"l'Explorateur"
+"File Explorer"
+
+"le disque a été démonté"
+"the disk was unmounted"
+
+"Disque monté"
+"Disk mounted"
+
+"ce n'est pas un dossier"
+"not a folder"
+
+"Seulement "
+"Only "
+
+"Monter"
+"Mount"
+
+"  de fichiers : les autres programmes ouvrent ses fichiers directement. Il reste monté\n"
+"  programs open its files directly. It stays mounted as long as DiskImage Explorer is\n"
+
+"  tant que DiskImage Explorer est ouvert. Rien ne peut y être écrit.\n\n"
+"  open. Nothing can be written to it.\n\n"
+
+"Copier l'adresse"
+"Copy the address"
+
+"Démonter « "
+"Unmount “"
+
+"Aucune partition lisible à monter."
+"No readable partition to mount."
+
+"Disque démonté."
+"Disk unmounted."
+
+"Afficher l'adresse"
+"Show the address"
+
+"Monter en lecture seule (bouton Monter)\n"
+"Mount read-only (Mount button)\n"
+
+"Désactivez d'abord la modification : le disque est monté en lecture seule."
+"Turn off edit mode first: the disk is mounted read-only."
+
+" (la fenêtre du programme propose de lever cette limite)."
+" (the program's window offers to raise this limit)."
+
+"Appuyer sur Entrée pour le démonter."
+"Press Enter to unmount it."
+
+"Démarrer le service (administrateur)"
+"Start the service (administrator)"
+
+"Windows n'a pas pu être réglé (autorisation refusée, ou service désactivé par l'administrateur)."
+"Windows could not be set up (permission refused, or service disabled by the administrator)."
+
+"  Fait apparaître le disque dans le Finder ou l'Explorateur, quel que soit son système\n"
+"  Makes the disk appear in the Finder or File Explorer, whatever its file system: other\n"
+
+"Démonter"
+"Unmount"
+
+"Windows y refuse les fichiers de plus de "
+"Windows refuses files there larger than "
+
+"Le disque « "
+"The disk “"
+
+"macOS a refusé de monter le disque."
+"macOS refused to mount the disk."
+
+"le Finder"
+"the Finder"
+
+"Windows a besoin de son service WebClient pour monter le disque, et ce service est arrêté."
+"Windows needs its WebClient service to mount the disk, and that service is stopped."
+
+"Toutes les lettres de lecteur sont prises."
+"All drive letters are taken."
+
+"Le disque est monté en lecture seule : le démonter avant de le modifier."
+"The disk is mounted read-only: unmount it before editing it."
+
+"Ouvrir dans "
+"Open in "
+
+"Le disque est prêt. Pour le voir comme un disque monté, donnez cette adresse au\ngestionnaire de fichiers (« Se connecter à un serveur » ou barre d'adresse) :"
+"The disk is ready. To see it as a mounted disk, give this address to the\nfile manager (“Connect to Server” or the address bar):"
+
+" tant que son réglage n'est pas changé\n(4 Go au plus ; pour un fichier plus gros, utiliser Extraire)."
+" until its setting is changed\n(4 GB at most; for a larger file, use Extract)."
+
+"Ce bouton démarre le service WebClient et porte à 4 Go la taille des fichiers qu'il accepte.\nLe réglage reste en place ensuite, pour tous les disques réseau de ce type."
+"This button starts the WebClient service and raises to 4 GB the size of the files it accepts.\nThe setting then stays in place, for all network drives of this kind."
+
+"Lever la limite (administrateur)"
+"Raise the limit (administrator)"
+
+"Monter en lecture seule..."
+"Mount read-only..."
+
+"Le disque est monté. Windows y refuse les fichiers de plus de "
+"The disk is mounted. Windows refuses files there larger than "
+
+"Monter en lecture seule"
+"Mount read-only"
+
+"une copie de fichiers en cours serait interrompue."
+"any file copy in progress would be interrupted."
+
+"Tout le disque (un dossier par partition)"
+"The whole disk (one folder per partition)"
+
+"Monté : "
+"Mounted: "
+
+"  java -jar DiskImageExplorer.jar monter image [partition]     voir le disque dans le Finder ou l'Explorateur"
+"  java -jar DiskImageExplorer.jar mount image [partition]      see the disk in the Finder or File Explorer"
+
+"Impossible de créer le dossier "
+"Cannot create the folder "
+
+"Montage du disque"
+"Mounting the disk"
+
+"Disque monté en lecture seule : "
+"Disk mounted read-only: "
+
+" » est monté. Pour continuer, il faut le démonter ;\n"
+"” is mounted. To go on, it has to be unmounted;\n"
+
+"Windows a refusé de monter le disque."
+"Windows refused to mount the disk."
+
+"Aucune partition lisible à monter. Un volume chiffré doit d'abord être déverrouillé."
+"No readable partition to mount. An encrypted volume must be unlocked first."

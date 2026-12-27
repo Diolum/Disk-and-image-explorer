@@ -2,6 +2,7 @@ package fr.diolum.diskimage;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.util.Arrays;
 
 /**
@@ -9,6 +10,8 @@ import java.util.Arrays;
  * gives the type and size, and the data sits either in that attribute or in the resource fork.
  */
 final class Decmpfs {
+    private static final int PIECE = 65536;
+
     private Decmpfs() { }
 
     interface Rsrc {
@@ -18,6 +21,14 @@ final class Decmpfs {
     static boolean valid(byte[] x) { return x != null && x.length >= 16 && Bin.i32(x, 0) == 0x636D7066; }
 
     static long size(byte[] x) { return Bin.u64(x, 8); }
+
+    /** Writes the contents to out; the pieces that a reader further down the file does not want are not decompressed. */
+    static void copy(byte[] x, Rsrc rsrc, OutputStream out, long max) throws IOException {
+        int type = valid(x) ? Bin.i32(x, 4) : 0;
+        if (type != 4 && type != 8 && type != 12) out.write(decode(x, rsrc, Math.min(max, Integer.MAX_VALUE - 16)));
+        else if (rsrc == null) throw new IOException(Lang.t("resource fork absente"));
+        else resource(rsrc, type, Bin.u64(x, 8), out, Math.min(Bin.u64(x, 8), Math.max(max, 0)));
+    }
 
     static byte[] decode(byte[] x, Rsrc rsrc, long max) throws IOException {
         if (!valid(x)) throw new IOException(Lang.t("fichier compressé sans en-tête decmpfs"));
@@ -42,8 +53,9 @@ final class Decmpfs {
             case 4:
             case 8:
             case 12:
-                if (rsrc == null) throw new IOException(Lang.t("resource fork absente"));
-                return resource(rsrc, type, size, want);
+                ByteArrayOutputStream all = new ByteArrayOutputStream();
+                copy(x, rsrc, all, want);
+                return all.toByteArray();
             default:
                 throw new IOException(Lang.t("compression macOS de type ") + type + Lang.t(" non prise en charge"));
         }
@@ -51,44 +63,40 @@ final class Decmpfs {
 
     private static byte[] cut(byte[] b, int n) { return b.length <= n ? b : Arrays.copyOf(b, n); }
 
-    private static byte[] resource(Rsrc r, int type, long size, int want) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        if (type == 4) {
-            long dataOff = Bin.be32(r.read(0, 16), 0);
-            int blocks = (int) Bin.u32(r.read(dataOff + 4, 4), 0);
-            byte[] tab = r.read(dataOff + 8, 8 * blocks);
-            for (int i = 0; i < blocks && out.size() < want; i++) {
-                long o = Bin.u32(tab, 8 * i), l = Bin.u32(tab, 8 * i + 4);
-                byte[] c = r.read(dataOff + 4 + o, (int) l);
-                if ((c[0] & 0x0F) == 0x0F) out.write(c, 1, c.length - 1);
-                else {
-                    byte[] d = Codecs.inflate(c, 0, c.length, 65536, false);
-                    out.write(d, 0, d.length);
-                }
+    /** Contents kept in the resource fork: pieces of 64 KB, each compressed on its own, after a table of their positions. */
+    private static void resource(Rsrc r, int type, long size, OutputStream out, long want) throws IOException {
+        long dataOff = type == 4 ? Bin.be32(r.read(0, 16), 0) : 0;
+        int count = type == 4 ? (int) Bin.u32(r.read(dataOff + 4, 4), 0) : (int) Bin.u32(r.read(0, 4), 0) / 4 - 1;
+        byte[] tab = type == 4 ? r.read(dataOff + 8, 8 * count) : r.read(0, 4 * (count + 1));
+        long done = 0;
+        for (int i = 0; i < count && done < want; i++) {
+            int chunk = (int) Math.min(PIECE, size - (long) i * PIECE), keep = (int) Math.min(chunk, want - done);
+            if (FileSystem.before(out, keep)) {
+                done += keep;
+                continue;
             }
-        } else {
-            int tableSize = (int) Bin.u32(r.read(0, 4), 0);
-            byte[] tab = r.read(0, tableSize);
-            int count = tableSize / 4 - 1;
-            for (int i = 0; i < count && out.size() < want; i++) {
-                long o = Bin.u32(tab, 4 * i), e = Bin.u32(tab, 4 * i + 4);
-                byte[] c = r.read(o, (int) (e - o));
-                int chunk = (int) Math.min(65536, size - (long) i * 65536);
-                if (type == 8) {
-                    if ((c[0] & 0xFF) == 0x06) out.write(c, 1, c.length - 1);
-                    else {
-                        byte[] d = new byte[chunk];
-                        out.write(d, 0, Codecs.lzvn(c, 0, c.length, d, 0, chunk));
-                    }
-                } else {
-                    if ((c[0] & 0xFF) == 0xFF) out.write(c, 1, c.length - 1);
-                    else {
-                        byte[] d = Codecs.lzfse(c, 0, c.length, chunk);
-                        out.write(d, 0, d.length);
-                    }
-                }
+            long at = type == 4 ? dataOff + 4 + Bin.u32(tab, 8 * i) : Bin.u32(tab, 4 * i);
+            int len = (int) (type == 4 ? Bin.u32(tab, 8 * i + 4) : Bin.u32(tab, 4 * i + 4) - at);
+            byte[] c = r.read(at, len), d;
+            int from = 0, n;
+            boolean plain = type == 4 ? (c[0] & 0x0F) == 0x0F : (c[0] & 0xFF) == (type == 8 ? 0x06 : 0xFF);
+            if (plain) {
+                d = c;
+                from = 1;
+                n = c.length - 1;
+            } else if (type == 4) {
+                d = Codecs.inflate(c, 0, c.length, PIECE, false);
+                n = d.length;
+            } else if (type == 8) {
+                d = new byte[chunk];
+                n = Codecs.lzvn(c, 0, c.length, d, 0, chunk);
+            } else {
+                d = Codecs.lzfse(c, 0, c.length, chunk);
+                n = d.length;
             }
+            n = Math.min(n, keep);
+            out.write(d, from, n);
+            done += n;
         }
-        return cut(out.toByteArray(), want);
     }
 }

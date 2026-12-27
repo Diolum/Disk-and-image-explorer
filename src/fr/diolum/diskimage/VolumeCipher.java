@@ -4,8 +4,8 @@ import java.io.IOException;
 
 /**
  * Decryption of the sectors of an encrypted volume. There are three ways to encrypt a sector here:
- * AES-XTS (APFS, BitLocker since Windows 10), AES-CBC (BitLocker), AES-CBC with the "Elephant" diffuser
- * (BitLocker on Vista and Windows 7). In all three, a sector is decrypted on its own, from its number.
+ * AES-XTS (APFS, BitLocker since Windows 10, LUKS), AES-CBC (BitLocker, older LUKS), AES-CBC with the "Elephant"
+ * diffuser (BitLocker on Vista and Windows 7). In all three, a sector is decrypted on its own, from its number.
  */
 abstract class VolumeCipher {
     final int sectorSize;
@@ -23,35 +23,67 @@ abstract class VolumeCipher {
         for (int i = 0; i < 8; i++) b[o + i] = (byte) (v >>> (8 * i));
     }
 
+    private static long le64(byte[] b, int o) {
+        return (b[o] & 0xFFL) | (b[o + 1] & 0xFFL) << 8 | (b[o + 2] & 0xFFL) << 16 | (b[o + 3] & 0xFFL) << 24 | (b[o + 4] & 0xFFL) << 32
+                | (b[o + 5] & 0xFFL) << 40 | (b[o + 6] & 0xFFL) << 48 | (long) b[o + 7] << 56;
+    }
+
     /** AES-XTS. key: the data key then the sector-number key (2 * 16 bytes, or 2 * 32). */
-    static VolumeCipher xts(byte[] key, int sectorSize) {
+    static VolumeCipher xts(byte[] key, int sectorSize) { return xts(key, sectorSize, 1); }
+
+    /** AES-XTS where the sector number grows by step from one sector to the next (LUKS counts in 512 bytes, always). */
+    static VolumeCipher xts(byte[] key, int sectorSize, final int step) {
         final Aes data = Aes.of(key, 0, key.length / 2), tweak = Aes.of(key, key.length / 2, key.length / 2);
         return new VolumeCipher(sectorSize) {
             @Override void decrypt(byte[] buf, int off, int len, long sector) throws IOException {
                 check(len);
-                int sectors = len / sectorSize, blocks = sectorSize / 16;
+                int sectors = len / sectorSize;
                 // Starting value of each sector: its number encrypted with the second key.
                 byte[] t = new byte[16 * sectors];
-                for (int s = 0; s < sectors; s++) le64(t, 16 * s, sector + s);
+                for (int s = 0; s < sectors; s++) le64(t, 16 * s, sector + (long) s * step);
                 tweak.encrypt(t, 0, t.length);
                 // It is multiplied by x in GF(2^128) from one 16-byte block to the next.
                 byte[] mask = new byte[len];
                 for (int s = 0; s < sectors; s++) {
-                    int m = sectorSize * s;
-                    System.arraycopy(t, 16 * s, mask, m, 16);
-                    for (int b = 1; b < blocks; b++) {
-                        int p = m + 16 * b, carry = 0;
-                        for (int i = 0; i < 16; i++) {
-                            int v = mask[p - 16 + i] & 0xFF;
-                            mask[p + i] = (byte) ((v << 1) | carry);
-                            carry = v >>> 7;
-                        }
-                        if (carry != 0) mask[p] ^= (byte) 0x87;
+                    long lo = le64(t, 16 * s), hi = le64(t, 16 * s + 8);
+                    for (int m = sectorSize * s, end = m + sectorSize; m < end; m += 16) {
+                        le64(mask, m, lo);
+                        le64(mask, m + 8, hi);
+                        long carry = hi >> 63 & 0x87;
+                        hi = hi << 1 | lo >>> 63;
+                        lo = lo << 1 ^ carry;
                     }
                 }
                 for (int i = 0; i < len; i++) buf[off + i] ^= mask[i];
                 data.decrypt(buf, off, len);
                 for (int i = 0; i < len; i++) buf[off + i] ^= mask[i];
+            }
+        };
+    }
+
+    /**
+     * AES-CBC as Linux does it (LUKS). The starting vector of a sector is its number in 512-byte sectors, on 4 bytes
+     * ("plain") or 8 ("plain64"), or that number encrypted with a hash of the key ("essiv").
+     */
+    static VolumeCipher linuxCbc(byte[] key, int sectorSize, final int step, final boolean wide, byte[] essiv) {
+        final Aes data = new Aes(key), hidden = essiv == null ? null : new Aes(essiv);
+        return new VolumeCipher(sectorSize) {
+            @Override void decrypt(byte[] buf, int off, int len, long sector) throws IOException {
+                check(len);
+                int sectors = len / sectorSize;
+                byte[] iv = new byte[16 * sectors];
+                for (int s = 0; s < sectors; s++) {
+                    long n = sector + (long) s * step;
+                    le64(iv, 16 * s, wide ? n : n & 0xFFFFFFFFL);
+                }
+                if (hidden != null) hidden.encrypt(iv, 0, iv.length);
+                byte[] crypted = java.util.Arrays.copyOfRange(buf, off, off + len);
+                data.decrypt(buf, off, len);
+                for (int s = 0; s < sectors; s++) {
+                    int p = s * sectorSize;
+                    for (int i = 0; i < 16; i++) buf[off + p + i] ^= iv[16 * s + i];
+                    for (int i = 16; i < sectorSize; i++) buf[off + p + i] ^= crypted[p + i - 16];
+                }
             }
         };
     }

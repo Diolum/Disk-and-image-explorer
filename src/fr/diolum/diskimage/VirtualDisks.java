@@ -8,8 +8,6 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.zip.DataFormatException;
-import java.util.zip.Inflater;
 
 /**
  * Virtual disks from other software: VirtualBox (VDI), Hyper-V and Virtual PC (VHD, VHDX), QEMU (QCOW2) and
@@ -37,6 +35,8 @@ final class VirtualDisks {
         }
         if (Bin.i32(head, 0x40) == 0xBEDA107F) return new Vdi(f, depth);
         if (Bin.latin1(head, 0, 8).equals("vhdxfile")) return new Vhdx(f, depth);
+        DiskImage more = MoreDisks.open(f, head, depth);
+        if (more != null) return more;
         if (Bin.latin1(head, 0, 4).equals("QFIû")) return new Qcow2(f, depth);
         String par = Bin.latin1(head, 0, 16);
         if (par.equals("WithoutFreeSpace") || par.equals("WithouFreSpacExt")) return new Parallels(f);
@@ -58,6 +58,7 @@ final class VirtualDisks {
     abstract static class Blocked extends DiskImage {
         final File file;
         final RandomAccessFile raf;
+        private final Handles in;
         long size;
         int blockSize;
         DiskImage parent;
@@ -65,7 +66,11 @@ final class VirtualDisks {
         Blocked(File f) throws IOException {
             file = f;
             raf = new RandomAccessFile(f, "r");
+            in = new Handles(f);
         }
+
+        /** True when readBlock can be called by several threads at once (no table is changed while reading). */
+        boolean shared() { return true; }
 
         /**
          * Puts the bytes [off, off+n) of block b into buf (n does not go past the end of the block). Returns false if
@@ -75,7 +80,17 @@ final class VirtualDisks {
 
         @Override public long size() { return size; }
 
-        @Override public synchronized void read(long pos, byte[] buf, int off, int len) throws IOException {
+        @Override public void read(long pos, byte[] buf, int off, int len) throws IOException {
+            if (shared()) {
+                blocks(pos, buf, off, len);
+            } else {
+                synchronized (this) {
+                    blocks(pos, buf, off, len);
+                }
+            }
+        }
+
+        private void blocks(long pos, byte[] buf, int off, int len) throws IOException {
             while (len > 0) {
                 if (pos >= size || pos < 0) {
                     Arrays.fill(buf, off, off + len, (byte) 0);
@@ -127,8 +142,7 @@ final class VirtualDisks {
         @Override public void flush() throws IOException { if (rw != null) rw.getFD().sync(); }
 
         void readAt(long pos, byte[] buf, int off, int n) throws IOException {
-            raf.seek(pos);
-            raf.readFully(buf, off, n);
+            in.read(pos, buf, off, n);
         }
 
         byte[] readAt(long pos, int n) throws IOException {
@@ -139,6 +153,7 @@ final class VirtualDisks {
 
         @Override public void close() throws IOException {
             raf.close();
+            in.close();
             if (rw != null) rw.close();
             if (parent != null) parent.close();
         }
@@ -150,6 +165,7 @@ final class VirtualDisks {
     static DiskImage openParent(File p, int depth) throws IOException {
         if (p == null || !p.isFile()) throw new IOException(Lang.t("disque parent introuvable") + (p == null ? "" : Lang.t(" : ") + p));
         DiskImage d = open(p, depth + 1);
+        if (d == null) d = Vmdk.probe(p, depth + 1);
         if (d == null) d = DiskImage.open(p);
         return d;
     }
@@ -188,7 +204,7 @@ final class VirtualDisks {
                 }
                 ok = true;
             } finally {
-                if (!ok) raf.close();
+                if (!ok) close();
             }
         }
 
@@ -279,6 +295,9 @@ final class VirtualDisks {
             @Override protected boolean removeEldestEntry(Map.Entry<Long, byte[]> e) { return size() > 64; }
         };
 
+        /** The bitmaps of a differencing disk are kept in a list that reading reorders. */
+        @Override boolean shared() { return type != 4; }
+
         Vhd(File f, int depth) throws IOException {
             super(f);
             boolean ok = false;
@@ -307,7 +326,7 @@ final class VirtualDisks {
                 }
                 ok = true;
             } finally {
-                if (!ok) raf.close();
+                if (!ok) close();
             }
         }
 
@@ -446,9 +465,13 @@ final class VirtualDisks {
     static final class Vhdx extends Blocked {
         private static final String BAT = "2DC27766-F623-4200-9D64-115E9BFD4A08", META = "8B7CA206-4790-4B9A-B8FE-575F050F886E",
                 FILE_PARAMS = "CAA16737-FA36-4D43-B3B6-33F0AA44E76B", DISK_SIZE = "2FA54224-CD1B-4876-B211-5DBED83BF4B8",
-                SECTOR_SIZE = "8141BF1D-A96F-4709-BA47-F233A8FAAB5F";
+                SECTOR_SIZE = "8141BF1D-A96F-4709-BA47-F233A8FAAB5F", PARENT = "A8D35F2D-B30B-454D-ABF7-D3D84834AB0C";
         private final long[] bat;
         private final long chunkRatio;
+        private final int sectorSize;
+        /** The disk was not closed properly: its last table changes are only in its log. */
+        private final boolean pendingLog;
+        private final MoreDisks.Recent<byte[]> maps = new MoreDisks.Recent<byte[]>(64);
 
         Vhdx(File f, int depth) throws IOException {
             super(f);
@@ -475,6 +498,7 @@ final class VirtualDisks {
                 byte[] m = readAt(metaOff, 64 << 10);
                 if (!Bin.latin1(m, 0, 8).equals("metadata")) throw new IOException(Lang.t("métadonnées VHDX introuvables"));
                 int count = Bin.u16(m, 10), sector = 512, flags = 0;
+                byte[] locator = null;
                 for (int i = 0; i < count; i++) {
                     int o = 32 + 32 * i;
                     String g = guid(m, o);
@@ -487,17 +511,29 @@ final class VirtualDisks {
                         size = Bin.u64(readAt(off, 8), 0);
                     } else if (g.equals(SECTOR_SIZE)) {
                         sector = Bin.i32(readAt(off, 4), 0);
+                    } else if (g.equals(PARENT)) {
+                        locator = readAt(off, (int) Math.min(Bin.u32(m, o + 20), 1 << 20));
                     }
                 }
-                if ((flags & 2) != 0) throw new IOException(Lang.t("disque de différences VHDX non pris en charge"));
                 if (blockSize <= 0 || size <= 0) throw new IOException(Lang.t("métadonnées VHDX incomplètes"));
+                sectorSize = sector;
                 chunkRatio = (1L << 23) * sector / blockSize;
+                long last = -1;
+                boolean log = false;
+                for (long at : new long[] { 64 << 10, 128 << 10 }) {
+                    byte[] hd = readAt(at, 80);
+                    if (!Bin.latin1(hd, 0, 4).equals("head") || Bin.u64(hd, 8) <= last) continue;
+                    last = Bin.u64(hd, 8);
+                    log = Bin.u64(hd, 48) != 0 || Bin.u64(hd, 56) != 0;
+                }
+                pendingLog = log;
+                if ((flags & 2) != 0) parent = openParent(parentFile(f, locator), depth);
                 byte[] b = readAt(batOff, (int) batLen);
                 bat = new long[(int) (batLen / 8)];
                 for (int i = 0; i < bat.length; i++) bat[i] = Bin.u64(b, 8 * i);
                 ok = true;
             } finally {
-                if (!ok) raf.close();
+                if (!ok) close();
             }
         }
 
@@ -505,15 +541,63 @@ final class VirtualDisks {
             long idx = b + b / chunkRatio;
             long e = idx < bat.length ? bat[(int) idx] : 0;
             int state = (int) (e & 7);
-            if (state == 6 || state == 7) {
-                readAt(((e >>> 20) << 20) + off, buf, bo, n);
+            long at = ((e >>> 20) << 20) + off;
+            if (state == 6 || (state == 7 && parent == null)) {
+                readAt(at, buf, bo, n);
                 return true;
             }
-            Arrays.fill(buf, bo, bo + n, (byte) 0);
+            if (state == 0 && parent != null) return false;
+            if (state != 7) {
+                Arrays.fill(buf, bo, bo + n, (byte) 0);
+                return true;
+            }
+            // A block changed in part: one bit per sector, in a separate block, says whether it is here or in the parent.
+            long pos = b * blockSize + off, mapEntry = (b / chunkRatio + 1) * chunkRatio + b / chunkRatio;
+            long m = mapEntry < bat.length ? bat[(int) mapEntry] : 0;
+            if ((m & 7) != 6) return false;
+            while (n > 0) {
+                long s = pos / sectorSize % (1L << 23), piece = (m >>> 20 << 20) + s / 8 / 4096 * 4096;
+                byte[] map = maps.get(piece);
+                if (map == null) maps.put(piece, map = readAt(piece, 4096));
+                boolean here = (map[(int) (s / 8 % 4096)] & 1 << (s & 7)) != 0;
+                int k = (int) Math.min(n, sectorSize - pos % sectorSize);
+                if (here) readAt(at, buf, bo, k);
+                else parent.read(pos, buf, bo, k);
+                pos += k;
+                at += k;
+                bo += k;
+                n -= k;
+            }
             return true;
         }
 
-        @Override public String description() { return file.getName() + Lang.t(" (VHDX, disque de ") + Bin.size(size) + ")"; }
+        /** The parent named in the disk: a relative path, then a full Windows path; failing that, the same name next to it. */
+        private static File parentFile(File child, byte[] l) throws IOException {
+            String shown = "";
+            if (l != null && l.length >= 20) {
+                Map<String, String> v = new LinkedHashMap<String, String>();
+                int n = Bin.u16(l, 18);
+                for (int i = 0; i < n && 32 + 12 * i <= l.length; i++) {
+                    int o = 20 + 12 * i, key = Bin.i32(l, o), val = Bin.i32(l, o + 4), kl = Bin.u16(l, o + 8), vl = Bin.u16(l, o + 10);
+                    if (key < 0 || val < 0 || key + kl > l.length || val + vl > l.length) continue;
+                    v.put(new String(l, key, kl, StandardCharsets.UTF_16LE), new String(l, val, vl, StandardCharsets.UTF_16LE));
+                }
+                File dir = child.getAbsoluteFile().getParentFile();
+                for (String k : new String[] { "relative_path", "absolute_win32_path", "volume_path" }) {
+                    String p = v.get(k);
+                    if (p == null) continue;
+                    String path = p.replace('\\', '/');
+                    if (shown.isEmpty()) shown = path.substring(path.lastIndexOf('/') + 1);
+                    for (File f : new File[] { new File(path), new File(dir, path), new File(dir, path.substring(path.lastIndexOf('/') + 1)) })
+                        if (f.isFile() && !f.getCanonicalFile().equals(child.getCanonicalFile())) return f;
+                }
+            }
+            throw new IOException(Lang.t("disque parent du VHDX « ") + child.getName() + Lang.t(" » introuvable : ") + shown);
+        }
+
+        @Override public String description() {
+            return file.getName() + Lang.t(" (VHDX, disque de ") + Bin.size(size) + (pendingLog ? Lang.t(", journal non rejoué") : "") + parentNote() + ")";
+        }
     }
 
     /** A 16-byte identifier written as in GPT (the first three fields little-endian). */
@@ -534,13 +618,9 @@ final class VirtualDisks {
         private final int l2Entries, version;
         private final boolean extendedL2;
         private boolean zstd;
-        private final Map<Long, long[]> l2Cache = new LinkedHashMap<Long, long[]>(16, 0.75f, true) {
-            private static final long serialVersionUID = 1L;
-
-            @Override protected boolean removeEldestEntry(Map.Entry<Long, long[]> e) { return size() > 64; }
-        };
-        private long cachedCluster = -1;
-        private byte[] cached;
+        private final MoreDisks.Recent<byte[]> tables = new MoreDisks.Recent<byte[]>(64), plain = new MoreDisks.Recent<byte[]>(32);
+        /** The separate file that holds the data, when there is one; null: this file. */
+        private Handles dataFile;
 
         Qcow2(File f, int depth) throws IOException {
             super(f);
@@ -557,13 +637,12 @@ final class VirtualDisks {
                 int l1Size = (int) be32(h, 36);
                 long l1Off = be64(h, 40);
                 long incompat = version >= 3 ? be64(h, 72) : 0;
-                if ((incompat & 4) != 0) throw new IOException(Lang.t("image QCOW2 à fichier de données externe, non prise en charge"));
                 int ctype = (incompat & 8) != 0 && version >= 3 && be32(h, 100) > 104 ? h[104] & 0xFF : 0;
                 if (ctype > 1) throw new IOException(Lang.t("image QCOW2 compressée par une méthode inconnue (") + ctype + ")");
                 zstd = ctype == 1;
                 extendedL2 = (incompat & 16) != 0;
-                if (extendedL2) throw new IOException(Lang.t("image QCOW2 à sous-clusters, non prise en charge"));
-                l2Entries = blockSize / 8;
+                l2Entries = blockSize / (extendedL2 ? 16 : 8);
+                if ((incompat & 4) != 0) dataFile = new Handles(dataFile(f, h));
                 byte[] t = readAt(l1Off, 8 * l1Size);
                 l1 = new long[l1Size];
                 for (int i = 0; i < l1Size; i++) l1[i] = be64(t, 8 * i) & 0x00FFFFFFFFFFFE00L;
@@ -575,66 +654,85 @@ final class VirtualDisks {
                 }
                 ok = true;
             } finally {
-                if (!ok) raf.close();
+                if (!ok) close();
             }
         }
 
         @Override boolean readBlock(long b, int off, byte[] buf, int bo, int n) throws IOException {
             int i1 = (int) (b / l2Entries), i2 = (int) (b % l2Entries);
             if (i1 >= l1.length || l1[i1] == 0) return false;
-            long[] l2 = l2Cache.get(l1[i1]);
-            if (l2 == null) {
-                byte[] t = readAt(l1[i1], blockSize);
-                l2 = new long[l2Entries];
-                for (int i = 0; i < l2Entries; i++) l2[i] = be64(t, 8 * i);
-                l2Cache.put(l1[i1], l2);
-            }
-            long e = l2[i2];
+            byte[] l2 = tables.get(l1[i1]);
+            if (l2 == null) tables.put(l1[i1], l2 = readAt(l1[i1], blockSize));
+            long e = be64(l2, (extendedL2 ? 16 : 8) * i2);
             if ((e & (1L << 62)) != 0) {
                 // Compressed cluster: position and number of 512-byte sectors packed into the entry.
                 int x = 62 - (Integer.numberOfTrailingZeros(blockSize) - 8);
                 long hostOff = e & ((1L << x) - 1);
                 long sectors = ((e >>> x) & ((1L << (Integer.numberOfTrailingZeros(blockSize) - 8)) - 1)) + 1;
-                if (cachedCluster != hostOff) {
-                    int clen = (int) Math.min(sectors * 512 - (hostOff & 511), raf.length() - hostOff);
-                    byte[] c = readAt(hostOff, clen);
-                    byte[] out = new byte[blockSize];
-                    if (zstd) {
-                        byte[] z = Zstd.decompressFirst(c, 0, c.length, blockSize);
-                        System.arraycopy(z, 0, out, 0, Math.min(z.length, blockSize));
-                        cached = out;
-                        cachedCluster = hostOff;
-                        System.arraycopy(cached, off, buf, bo, n);
-                        return true;
-                    }
-                    Inflater inf = new Inflater(true);
-                    try {
-                        inf.setInput(c);
-                        int got = 0;
-                        while (got < blockSize && !inf.finished()) {
-                            int k = inf.inflate(out, got, blockSize - got);
-                            if (k == 0 && (inf.needsInput() || inf.needsDictionary())) break;
-                            got += k;
-                        }
-                    } catch (DataFormatException ex) {
-                        throw new IOException(Lang.t("cluster QCOW2 compressé endommagé"));
-                    } finally {
-                        inf.end();
-                    }
-                    cached = out;
-                    cachedCluster = hostOff;
+                byte[] d = plain.get(hostOff);
+                if (d == null) {
+                    byte[] c = readAt(hostOff, (int) Math.min(sectors * 512 - (hostOff & 511), raf.length() - hostOff));
+                    d = zstd ? Arrays.copyOf(Zstd.decompressFirst(c, 0, c.length, blockSize), blockSize) : MoreDisks.inflate(c, blockSize);
+                    plain.put(hostOff, d);
                 }
-                System.arraycopy(cached, off, buf, bo, n);
+                System.arraycopy(d, off, buf, bo, n);
+                return true;
+            }
+            long host = e & 0x00FFFFFFFFFFFE00L;
+            // With a separate data file, position 0 is a valid one: the entry's high bit tells it from a missing cluster.
+            boolean there = host != 0 || (dataFile != null && e < 0);
+            if (extendedL2) {
+                // The cluster is cut into 32: 32 bits say which parts are stored, 32 others which ones are all zeros.
+                long map = be64(l2, 16 * i2 + 8), pos = b * blockSize + off;
+                int part = blockSize / 32;
+                while (n > 0) {
+                    int s = off / part, k = Math.min(n, part - off % part);
+                    if ((map >>> 32 + s & 1) != 0) Arrays.fill(buf, bo, bo + k, (byte) 0);
+                    else if ((map >>> s & 1) != 0 && there) data(host + off, buf, bo, k);
+                    else if (parent != null) parent.read(pos, buf, bo, k);
+                    else Arrays.fill(buf, bo, bo + k, (byte) 0);
+                    off += k;
+                    pos += k;
+                    bo += k;
+                    n -= k;
+                }
                 return true;
             }
             if (version >= 3 && (e & 1) != 0) {
                 Arrays.fill(buf, bo, bo + n, (byte) 0);
                 return true;
             }
-            long host = e & 0x00FFFFFFFFFFFE00L;
-            if (host == 0) return false;
-            readAt(host + off, buf, bo, n);
+            if (!there) return false;
+            data(host + off, buf, bo, n);
             return true;
+        }
+
+        private void data(long pos, byte[] buf, int off, int n) throws IOException {
+            if (dataFile != null) dataFile.read(pos, buf, off, n);
+            else readAt(pos, buf, off, n);
+        }
+
+        /** The data file, named in an extension of the header. */
+        private File dataFile(File f, byte[] h) throws IOException {
+            long at = be32(h, 100);
+            for (int guard = 0; guard < 64 && at + 8 <= blockSize; guard++) {
+                byte[] x = readAt(at, 8);
+                long type = be32(x, 0), len = be32(x, 4);
+                if (type == 0) break;
+                if (type == 0x44415441 && len < 4096) {
+                    String name = new String(readAt(at + 8, (int) len), StandardCharsets.UTF_8);
+                    File dir = f.getAbsoluteFile().getParentFile();
+                    for (File d : new File[] { new File(name), new File(dir, name), new File(dir, new File(name).getName()) }) if (d.isFile()) return d;
+                    throw new IOException(Lang.t("fichier de données de l'image QCOW2 introuvable : ") + name);
+                }
+                at += 8 + (len + 7) / 8 * 8;
+            }
+            throw new IOException(Lang.t("en-tête QCOW2 invalide"));
+        }
+
+        @Override public void close() throws IOException {
+            super.close();
+            if (dataFile != null) dataFile.close();
         }
 
         @Override public String description() {
@@ -670,7 +768,7 @@ final class VirtualDisks {
                 for (int i = 0; i < entries; i++) bat[i] = Bin.u32(t, 4 * i);
                 ok = true;
             } finally {
-                if (!ok) raf.close();
+                if (!ok) close();
             }
         }
 

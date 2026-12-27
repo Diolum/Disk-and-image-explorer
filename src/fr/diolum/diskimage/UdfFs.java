@@ -332,7 +332,7 @@ public final class UdfFs extends FileSystem {
             out.write(n.embedded, 0, (int) Math.min(total, n.embedded.length));
             return;
         }
-        byte[] buf = new byte[1 << 20];
+        byte[] buf = buffer(total);
         long done = 0;
         for (long[] e : n.extents) {
             long len = Math.min(e[3], total - done);
@@ -342,6 +342,10 @@ public final class UdfFs extends FileSystem {
             for (long k = 0; k < len; ) {
                 // A linear partition: read in one go. Otherwise block by block, each translated separately.
                 int c = (int) Math.min(lin ? buf.length : blockSize - k % blockSize, len - k);
+                if (before(out, c)) {
+                    k += c;
+                    continue;
+                }
                 if (e[0] != 0) Arrays.fill(buf, 0, c, (byte) 0);
                 else if (lin) img.read(base + k, buf, 0, c);
                 else img.read(position(e[2] + k / blockSize, ref) + k % blockSize, buf, 0, c);
@@ -424,6 +428,8 @@ public final class UdfFs extends FileSystem {
         return new Entry(this, name, path, type, type == '-' ? n.size : 0, n.mtime, unixMode(n.perms), uid, gid, n.nlink,
                 id, link, -1, new Handle(n, ref));
     }
+
+    @Override boolean parallel() { return true; }
 
     @Override public String typeName() { return "UDF" + revision; }
 

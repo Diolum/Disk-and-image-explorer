@@ -25,6 +25,26 @@ public abstract class FileSystem {
     /** Writes the contents of a file (at most max bytes) to out. */
     public abstract void copy(Entry file, OutputStream out, long max) throws IOException;
 
+    /** True when several files can be read at the same time, each by its own thread. */
+    boolean parallel() { return false; }
+
+    /** A copy buffer suited to the number of bytes to read: 1 MB at most, much less for a small file. */
+    static byte[] buffer(long bytes) { return new byte[(int) Math.max(4096, Math.min(1 << 20, bytes))]; }
+
+    /** The kind of item (see Entry.type) given by the Unix mode of an inode. */
+    static char itemType(int mode) {
+        switch (mode & 0xF000) {
+            case 0x4000: return 'd';
+            case 0x8000: return '-';
+            case 0xA000: return 'l';
+            case 0x2000: return 'c';
+            case 0x6000: return 'b';
+            case 0x1000: return 'p';
+            case 0xC000: return 's';
+            default: return '?';
+        }
+    }
+
     /** The beginning of a file, for the preview. */
     public byte[] head(Entry file, int max) throws IOException {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
@@ -40,6 +60,60 @@ public abstract class FileSystem {
 
     /** Name given to the volume when it was formatted, or null. */
     public String label() { return null; }
+
+    /** Identifier of the volume written the way Linux does (in /etc/fstab for instance), or null. */
+    String uuid() { return null; }
+
+    /** Size in bytes the file system gives itself, 0 when it does not tell: larger than the image, the image was cut short. */
+    long length() { return 0; }
+
+    static String uuid(byte[] b, int o) {
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; i < 16; i++) {
+            if (i == 4 || i == 6 || i == 8 || i == 10) s.append('-');
+            s.append(String.format("%02x", b[o + i] & 0xFF));
+        }
+        return s.toString();
+    }
+
+    /**
+     * Receives a file being copied, but keeps only some bytes from a given position. The copy asks it, through before(),
+     * whether the next ones are wanted: those that are not are not even read from the disk.
+     */
+    static final class Window extends OutputStream {
+        final long from;
+        final byte[] data;
+        private long at;
+
+        Window(long from, int length) {
+            this.from = from;
+            data = new byte[length];
+        }
+
+        @Override public void write(int x) { write(new byte[] { (byte) x }, 0, 1); }
+
+        @Override public void write(byte[] d, int off, int len) {
+            long a = Math.max(at, from), b = Math.min(at + len, from + data.length);
+            if (b > a) System.arraycopy(d, off + (int) (a - at), data, (int) (a - from), (int) (b - a));
+            at += len;
+        }
+    }
+
+    /** True if the next n bytes of the copy all come before the part that out wants: they can be passed over. */
+    static boolean before(OutputStream out, long n) {
+        if (!(out instanceof Window)) return false;
+        Window w = (Window) out;
+        if (w.at + n > w.from) return false;
+        w.at += n;
+        return true;
+    }
+
+    /** n bytes of a file from position pos, zeros past its end. */
+    byte[] read(Entry file, long pos, int n) throws IOException {
+        Window w = new Window(pos, n);
+        copy(file, w, pos + n);
+        return w.data;
+    }
 
     /** State of the file system in a few words (clean, needs checking...), or an empty string. */
     public String state() { return ""; }
@@ -71,6 +145,9 @@ public abstract class FileSystem {
 
     /** The image where the positions from freeExtents() are found. */
     public DiskImage freeImage() { return null; }
+
+    /** The deleted files this file system still describes, with their names; null when it keeps nothing about them. */
+    java.util.List<Deleted.Item> deleted(Extractor.Monitor m) throws IOException { return null; }
 
     /** Adds a free area, merging it with the previous one if they touch. */
     static void addRun(java.util.List<long[]> out, long start, long len) {

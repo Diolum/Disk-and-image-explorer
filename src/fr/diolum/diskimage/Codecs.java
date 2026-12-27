@@ -2,6 +2,8 @@ package fr.diolum.diskimage;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.Arrays;
 import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
@@ -87,7 +89,7 @@ final class Codecs {
 
         int bits(int k) throws IOException {
             while (n < k) {
-                if (pos >= end) throw bad("bzip2");
+                if (pos >= end && !more()) throw bad("bzip2");
                 acc = (acc << 8) | (b[pos++] & 0xFF);
                 n += 8;
             }
@@ -96,6 +98,64 @@ final class Codecs {
         }
 
         int bit() throws IOException { return bits(1); }
+
+        /** Where the rest comes from when the array holds only a part of the data, or null. */
+        InputStream src;
+
+        boolean more() throws IOException {
+            if (pos < end) return true;
+            if (src == null) return false;
+            int got = src.read(b, 0, b.length);
+            pos = 0;
+            end = Math.max(got, 0);
+            return got > 0;
+        }
+    }
+
+    /** The same decompression from a stream to another, block by block, whatever the size. */
+    static void bzip2(InputStream in, OutputStream out) throws IOException {
+        BitIn s = new BitIn(new byte[1 << 16], 0, 0);
+        s.src = in;
+        boolean first = true;
+        ByteArrayOutputStream block = new ByteArrayOutputStream(1 << 20);
+        while (s.more()) {
+            int a = s.bits(8);
+            // Padding is accepted after the first stream.
+            if (!first && a == 0) continue;
+            if (a != 'B' || s.bits(8) != 'Z' || s.bits(8) != 'h') throw bad("bzip2");
+            first = false;
+            int level = s.bits(8) - '0';
+            if (level < 1 || level > 9) throw bad("bzip2");
+            int[] tt = new int[level * 100000];
+            while (true) {
+                long magic = (long) s.bits(24) << 24 | s.bits(24);
+                int crc = s.bits(16) << 16 | s.bits(16);
+                if (magic == 0x177245385090L) break;
+                if (magic != 0x314159265359L) throw bad("bzip2");
+                bzBlock(s, tt, block);
+                byte[] b = block.toByteArray();
+                if (bzCrc(b) != crc) throw bad("bzip2");
+                out.write(b);
+                block.reset();
+            }
+            s.n -= s.n % 8;
+        }
+    }
+
+    private static final int[] BZ_CRC = new int[256];
+
+    static {
+        for (int i = 0; i < 256; i++) {
+            int c = i << 24;
+            for (int k = 0; k < 8; k++) c = c < 0 ? c << 1 ^ 0x04C11DB7 : c << 1;
+            BZ_CRC[i] = c;
+        }
+    }
+
+    private static int bzCrc(byte[] b) {
+        int c = -1;
+        for (byte x : b) c = c << 8 ^ BZ_CRC[(c >>> 24 ^ x) & 0xFF];
+        return ~c;
     }
 
     /** One or more bzip2 streams placed end to end. */
@@ -590,6 +650,9 @@ final class Codecs {
     static int lzo1x(byte[] in, int off, int len, byte[] out, int outOff, int outSize) throws IOException {
         int ip = off, end = off + len, op = outOff, oEnd = outOff + outSize;
         int state = 0;
+        // The kernel's "LZO-RLE" variant starts with 17 and a version number, and has a code for runs of zeros.
+        boolean runs = len >= 5 && in[ip] == 17 && in[ip + 1] != 0;
+        if (len >= 5 && in[ip] == 17) ip += 2;
         int t = in[ip] & 0xFF;
         if (t > 17) {
             ip++;
@@ -644,6 +707,15 @@ final class Codecs {
                 ip += 2;
                 mPos = op - 1 - (w >> 2);
                 t = w;
+            } else if (runs && (t & 0xF8) == 0x18 && (in[ip] & 0xFC) == 0xFC && in[ip + 1] == -1) {
+                int zeros = (t & 7 | (in[ip + 2] & 0xFF) << 3) + 4;
+                t = in[ip];
+                ip += 3;
+                if (op + zeros > oEnd) throw bad("LZO");
+                Arrays.fill(out, op, op + zeros, (byte) 0);
+                op += zeros;
+                mLen = 0;
+                mPos = op;
             } else {
                 mLen = t & 7;
                 if (mLen == 0) {
@@ -755,8 +827,7 @@ final class Codecs {
         short[] lenLow, lenMid, lenHigh, repLow, repMid, repHigh;
         int state, rep0, rep1, rep2, rep3;
         final byte[] out;
-        int pos;
-        final int start;
+        int pos, start;
 
         Lzma(byte[] out, int start) {
             this.out = out;
@@ -947,6 +1018,167 @@ final class Codecs {
             i += csize;
         }
         return o - outOff;
+    }
+
+    /** The next n bytes of a stream, all of them. */
+    static byte[] take(InputStream in, int n) throws IOException {
+        byte[] b = new byte[n];
+        int got = 0;
+        while (got < n) {
+            int k = in.read(b, got, n - got);
+            if (k < 0) throw new IOException(Lang.t("fichier compressé incomplet"));
+            got += k;
+        }
+        return b;
+    }
+
+    /** An .xz file read from a stream: only the window (the "dictionary") is kept in memory. */
+    static void xz(InputStream in, OutputStream out) throws IOException {
+        byte[] head = take(in, 12);
+        while (true) {
+            if ((head[0] & 0xFF) != 0xFD || head[1] != '7' || head[2] != 'z' || head[3] != 'X' || head[4] != 'Z') throw bad("XZ");
+            int check = head[7] & 0x0F, checkSize = check == 0 ? 0 : 4 << (check - 1) / 3;
+            long blocks = 0;
+            int first;
+            while ((first = take(in, 1)[0] & 0xFF) != 0) {
+                byte[] h = take(in, (first + 1) * 4 - 1);
+                int flags = h[0] & 0xFF, p = 1, dict = 0;
+                if ((flags & 0x40) != 0) p += (int) xzVar(h, p)[1];
+                if ((flags & 0x80) != 0) p += (int) xzVar(h, p)[1];
+                for (int f = 0; f <= (flags & 3); f++) {
+                    long[] id = xzVar(h, p);
+                    p += (int) id[1];
+                    long[] ps = xzVar(h, p);
+                    p += (int) ps[1];
+                    if (id[0] != 0x21) throw new IOException(Lang.t("filtre XZ non pris en charge (") + id[0] + ")");
+                    int d = h[p] & 0x3F;
+                    dict = d >= 40 ? Integer.MAX_VALUE : (2 | d & 1) << d / 2 + 11;
+                    p += (int) ps[0];
+                }
+                Checked c = new Checked(out, check);
+                long read = lzma2(in, c, dict);
+                take(in, (int) (4 - read % 4) % 4);
+                byte[] sum = take(in, checkSize);
+                if (!c.right(sum)) throw bad("XZ");
+                blocks++;
+            }
+            // The index at the end of the stream, then its footer: only their size matters here.
+            long[] size = { 1 };
+            if (xzVar(in, size) != blocks) throw bad("XZ");
+            for (long i = 0; i < 2 * blocks; i++) xzVar(in, size);
+            take(in, (int) (4 - size[0] % 4) % 4 + 4 + 12);
+            // Another stream may follow, after padding by groups of four zeros.
+            int c;
+            do {
+                byte[] four = new byte[4];
+                c = in.read();
+                if (c < 0) return;
+                four[0] = (byte) c;
+                System.arraycopy(take(in, 3), 0, four, 1, 3);
+                if (c != 0) {
+                    System.arraycopy(four, 0, head, 0, 4);
+                    System.arraycopy(take(in, 8), 0, head, 4, 8);
+                }
+            } while (c == 0);
+        }
+    }
+
+    private static long xzVar(InputStream in, long[] size) throws IOException {
+        long v = 0;
+        for (int i = 0; i < 9; i++) {
+            int c = take(in, 1)[0];
+            size[0]++;
+            v |= (long) (c & 0x7F) << 7 * i;
+            if (c >= 0) break;
+        }
+        return v;
+    }
+
+    /** Passes data on while computing the checksum of an XZ block (CRC32, CRC64 or SHA-256; the others are not checked). */
+    private static final class Checked extends OutputStream {
+        private static final long[] TABLE = new long[256];
+
+        static {
+            for (int i = 0; i < 256; i++) {
+                long c = i;
+                for (int k = 0; k < 8; k++) c = c >>> 1 ^ ((c & 1) != 0 ? 0xC96C5795D7870F42L : 0);
+                TABLE[i] = c;
+            }
+        }
+
+        private final OutputStream out;
+        private final int kind;
+        private final java.util.zip.CRC32 crc32 = new java.util.zip.CRC32();
+        private long crc64 = -1;
+
+        Checked(OutputStream out, int kind) {
+            this.out = out;
+            this.kind = kind;
+        }
+
+        @Override public void write(int b) throws IOException { write(new byte[] { (byte) b }, 0, 1); }
+
+        @Override public void write(byte[] b, int off, int len) throws IOException {
+            out.write(b, off, len);
+            if (kind == 1) crc32.update(b, off, len);
+            else if (kind == 4) for (int i = off; i < off + len; i++) crc64 = crc64 >>> 8 ^ TABLE[(int) (crc64 ^ b[i]) & 0xFF];
+        }
+
+        boolean right(byte[] sum) { return kind == 1 ? Bin.u32(sum, 0) == crc32.getValue() : kind != 4 || Bin.u64(sum, 0) == ~crc64; }
+    }
+
+    /** LZMA2 from a stream; returns the number of bytes read. */
+    private static long lzma2(InputStream in, OutputStream out, int dict) throws IOException {
+        int room = (int) Math.min(1L << 30, Math.max(dict, 1 << 16) + (8L << 20));
+        byte[] win = new byte[room];
+        Lzma l = new Lzma(win, 0);
+        long read = 0;
+        int written = 0;
+        boolean init = false;
+        while (true) {
+            int c = take(in, 1)[0] & 0xFF;
+            read++;
+            if (c == 0) break;
+            boolean plain = c == 1 || c == 2;
+            if (!plain && c < 0x80) throw bad("LZMA2");
+            byte[] h = take(in, plain ? 2 : 4);
+            read += h.length;
+            int size = ((plain ? 0 : c & 0x1F) << 16 | (h[0] & 0xFF) << 8 | (h[1] & 0xFF)) + 1;
+            if (l.pos + size > win.length) {
+                // Slide: keep what later data may still refer to. The shift is a multiple of 16, as positions count modulo 16.
+                out.write(win, written, l.pos - written);
+                int shift = (l.pos - Math.min(dict, l.pos)) & ~15;
+                if (l.pos - shift + size > win.length) throw bad("LZMA2");
+                System.arraycopy(win, shift, win, 0, l.pos - shift);
+                l.pos -= shift;
+                l.start -= shift;
+                written = l.pos;
+            }
+            if (plain) {
+                byte[] d = take(in, size);
+                read += size;
+                System.arraycopy(d, 0, win, l.pos, size);
+                l.pos += size;
+                continue;
+            }
+            int packed = ((h[2] & 0xFF) << 8 | (h[3] & 0xFF)) + 1, reset = c >> 5 & 3;
+            if (reset >= 2) {
+                l.props(take(in, 1)[0] & 0xFF);
+                read++;
+                init = true;
+            }
+            if (!init) throw bad("LZMA2");
+            if (reset >= 1) l.reset();
+            byte[] d = take(in, packed);
+            read += packed;
+            try {
+                l.decode(new Range(d, 0, packed), l.pos + size);
+            } catch (ArrayIndexOutOfBoundsException e) {
+                throw bad("LZMA2");
+            }
+        }
+        out.write(win, written, l.pos - written);
+        return read;
     }
 
     /** Reads a variable-length XZ integer; returns {value, bytes read}. */

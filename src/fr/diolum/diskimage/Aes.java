@@ -5,7 +5,7 @@ import javax.crypto.Cipher;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * AES in 16-byte blocks, no chaining, for encrypted volumes (APFS, BitLocker). Java's own cipher is used when
+ * AES in 16-byte blocks, no chaining, for encrypted volumes (APFS, BitLocker, LUKS). Java's own cipher is used when
  * it accepts the key; some old Java 8 builds reject 256-bit keys, and then the AES written here takes over,
  * slower but without that limit.
  */
@@ -36,7 +36,8 @@ final class Aes {
         }
     }
 
-    private final Cipher enc, dec;
+    /** Java's cipher, one per thread (it cannot be shared), or null to use the AES written here. */
+    private final ThreadLocal<Cipher> enc, dec;
     private final int[] w;
     private final int rounds;
 
@@ -51,16 +52,33 @@ final class Aes {
         return r;
     }
 
+    private static Cipher java(byte[] key, int mode) throws GeneralSecurityException {
+        Cipher c = Cipher.getInstance("AES/ECB/NoPadding");
+        c.init(mode, new SecretKeySpec(key, "AES"));
+        return c;
+    }
+
+    private static ThreadLocal<Cipher> perThread(final byte[] key, final int mode) {
+        return new ThreadLocal<Cipher>() {
+            @Override protected Cipher initialValue() {
+                try {
+                    return java(key, mode);
+                } catch (GeneralSecurityException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        };
+    }
+
     /** key: 16 or 32 bytes. own: do not use Java's cipher (for testing). */
     Aes(byte[] key, boolean own) {
         if (key.length != 16 && key.length != 32) throw new IllegalArgumentException(Lang.t("clé AES de ") + key.length + Lang.t(" octets"));
-        Cipher e = null, d = null;
+        ThreadLocal<Cipher> e = null, d = null;
         if (!own) {
             try {
-                e = Cipher.getInstance("AES/ECB/NoPadding");
-                e.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"));
-                d = Cipher.getInstance("AES/ECB/NoPadding");
-                d.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"));
+                java(key, Cipher.ENCRYPT_MODE);
+                e = perThread(key.clone(), Cipher.ENCRYPT_MODE);
+                d = perThread(key.clone(), Cipher.DECRYPT_MODE);
             } catch (GeneralSecurityException | RuntimeException ex) {
                 e = null;
                 d = null;
@@ -99,10 +117,10 @@ final class Aes {
     }
 
     /** Encrypts len bytes in place (a multiple of 16), block by block. */
-    synchronized void encrypt(byte[] buf, int off, int len) {
+    void encrypt(byte[] buf, int off, int len) {
         if (enc != null) {
             try {
-                enc.doFinal(buf, off, len, buf, off);
+                enc.get().doFinal(buf, off, len, buf, off);
                 return;
             } catch (GeneralSecurityException e) {
                 // fall back to the AES written here
@@ -132,10 +150,10 @@ final class Aes {
     }
 
     /** Decrypts len bytes in place (a multiple of 16), block by block. */
-    synchronized void decrypt(byte[] buf, int off, int len) {
+    void decrypt(byte[] buf, int off, int len) {
         if (dec != null) {
             try {
-                dec.doFinal(buf, off, len, buf, off);
+                dec.get().doFinal(buf, off, len, buf, off);
                 return;
             } catch (GeneralSecurityException e) {
                 // fall back to the AES written here

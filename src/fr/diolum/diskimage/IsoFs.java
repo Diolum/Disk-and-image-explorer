@@ -84,6 +84,8 @@ public final class IsoFs extends FileSystem {
         }
     }
 
+    @Override boolean parallel() { return true; }
+
     @Override public String typeName() { return flavour; }
 
     @Override public String label() { return volumeId.isEmpty() ? null : volumeId; }
@@ -135,14 +137,16 @@ public final class IsoFs extends FileSystem {
     }
 
     private void copyExtents(List<long[]> extents, OutputStream out, long max) throws IOException {
-        byte[] buf = new byte[1 << 20];
+        byte[] buf = buffer(max);
         long left = max;
         for (long[] e : extents) {
             long pos = e[0] * blockSize, end = Math.min(e[1], left);
             for (long done = 0; done < end; ) {
                 int n = (int) Math.min(buf.length, end - done);
-                img.read(pos + done, buf, 0, n);
-                out.write(buf, 0, n);
+                if (!before(out, n)) {
+                    img.read(pos + done, buf, 0, n);
+                    out.write(buf, 0, n);
+                }
                 done += n;
             }
             left -= end;

@@ -87,6 +87,11 @@ final class RomFs extends FileSystem {
         for (int k = 0; k < nblocks && left > 0; k++) {
             long end = u32(ptr, 4 * k);
             int len = (int) (end - start);
+            if (before(out, Math.min(left, 4096))) {
+                left -= Math.min(left, 4096);
+                start = end;
+                continue;
+            }
             byte[] d = len == 0 ? new byte[4096] : Codecs.inflate(img.read(base + start, len), 0, len, 4096, false);
             int n = (int) Math.min(left, 4096);
             out.write(d.length >= n ? d : java.util.Arrays.copyOf(d, n), 0, n);
@@ -152,7 +157,7 @@ final class RomFs extends FileSystem {
         long left = Math.min(hd[3], max), pos = hd[2];
         while (left > 0) {
             int k = (int) Math.min(left, 1 << 20);
-            out.write(img.read(base + pos, k));
+            if (!before(out, k)) out.write(img.read(base + pos, k));
             pos += k;
             left -= k;
         }

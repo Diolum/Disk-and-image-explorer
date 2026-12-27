@@ -37,6 +37,7 @@ public final class NtfsFs extends FileSystem {
     private String volumeLabel;
     private int major, minor, volumeFlags;
     private long used = -1;
+    private final long serial;
 
     private final LinkedHashMap<Long, Rec> recCache = new LinkedHashMap<Long, Rec>(256, 0.75f, true) {
         private static final long serialVersionUID = 1L;
@@ -85,6 +86,7 @@ public final class NtfsFs extends FileSystem {
         recordBytes = r > 0 ? r * clusterBytes : 1 << -r;
         if (clusterBytes <= 0 || clusterBytes > (2 << 20) || recordBytes < 256 || recordBytes > 65536)
             throw new IOException(Lang.t("secteur d'amorce NTFS invalide"));
+        serial = Bin.u64(b, 72);
         long mftLcn = Bin.u64(b, 48);
         // The MFT describes itself: its record 0 gives the runs of the whole table.
         mftRuns = new ArrayList<long[]>();
@@ -123,6 +125,8 @@ public final class NtfsFs extends FileSystem {
             return null;
         }
     }
+
+    @Override boolean parallel() { return true; }
 
     @Override public String typeName() { return "NTFS"; }
 
@@ -387,11 +391,13 @@ public final class NtfsFs extends FileSystem {
             copyCompressed(a, out, total);
             return;
         }
-        byte[] buf = new byte[1 << 20];
+        byte[] buf = buffer(total);
         for (long pos = 0; pos < total; ) {
             int n = (int) Math.min(buf.length, total - pos);
-            readRuns(a.runs, pos, buf, 0, n, a.initSize);
-            out.write(buf, 0, n);
+            if (!before(out, n)) {
+                readRuns(a.runs, pos, buf, 0, n, a.initSize);
+                out.write(buf, 0, n);
+            }
             pos += n;
         }
     }
@@ -405,6 +411,7 @@ public final class NtfsFs extends FileSystem {
         int unitClusters = 1 << a.compUnit, unitBytes = unitClusters * clusterBytes;
         byte[] raw = new byte[unitBytes], plain = new byte[unitBytes];
         for (long u = 0; u * unitBytes < total; u++) {
+            if (before(out, Math.min(unitBytes, total - u * unitBytes))) continue;
             long vcn0 = u * unitClusters;
             int allocated = 0;
             List<long[]> pieces = new ArrayList<long[]>();
@@ -502,6 +509,13 @@ public final class NtfsFs extends FileSystem {
                 // A relative path is written with forward slashes so it can be followed inside the volume.
                 if (!link.startsWith("\\") && !link.matches("^[A-Za-z]:.*")) link = link.replace('\\', '/');
                 size = 0;
+            } else if (tag == 0xA000001DL && rp.value.length > 12) {
+                // Items made by Linux inside Windows (WSL): the target of a link is written in UTF-8.
+                type = 'l';
+                link = new String(rp.value, 12, rp.value.length - 12, StandardCharsets.UTF_8);
+                size = 0;
+            } else if (tag >= 0x80000023L && tag <= 0x80000026L) {
+                type = "spcb".charAt((int) (tag - 0x80000023L));
             }
         }
         return new Entry(this, name, path, type, size, mtime, -1, 0, 0, 0, r.num, link, -1, new Node(r));
@@ -601,8 +615,195 @@ public final class NtfsFs extends FileSystem {
 
     @Override public void copy(Entry file, OutputStream out, long max) throws IOException {
         if (!file.isFile() || !(file.handle instanceof Node)) throw new IOException(Lang.t("ce n'est pas un fichier : ") + file.path);
-        Attr data = merged(((Node) file.handle).rec, AT_DATA, "");
+        Rec r = ((Node) file.handle).rec;
+        Attr data = merged(r, AT_DATA, "");
         if (data == null) return;
+        Attr rp = r.find(AT_REPARSE_POINT, "");
+        if (rp != null && rp.resident && rp.value.length >= 8 && data.dataSize > 0) {
+            long tag = Bin.u32(rp.value, 0);
+            if (tag == Wof.TAG) {
+                copyWof(r, rp.value, data.dataSize, out, max);
+                return;
+            }
+            // Contents kept elsewhere: without this check the file would come out filled with zeros.
+            if (empty(data)) {
+                if (tag == 0x80000013L) throw new IOException(Lang.t("fichier dédupliqué par Windows Server, contenu rangé dans le magasin de déduplication"));
+                if ((tag & 0xFFFF0FFFL) == 0x9000001AL) throw new IOException(Lang.t("fichier OneDrive resté en ligne, contenu absent du disque"));
+            }
+        }
         copyAttr(data, out, max);
+    }
+
+    // ---------------------------------------------------------------- deleted files
+
+    /** Name and parent folder of a record: {name, parent number, parent sequence number}, or null. */
+    private static Object[] nameOf(Rec r) {
+        Object[] best = null;
+        for (Attr a : r.attrs) {
+            if (a.type != AT_FILE_NAME || !a.resident || a.value.length < 68) continue;
+            int len = Bin.u8(a.value, 64), space = Bin.u8(a.value, 65);
+            if (66 + 2 * len > a.value.length || len == 0) continue;
+            long ref = Bin.u64(a.value, 0);
+            Object[] n = { new String(a.value, 66, 2 * len, StandardCharsets.UTF_16LE), ref & REF_MASK, (int) (ref >>> 48) };
+            // Namespace 2 is the short MS-DOS name.
+            if (space != 2) return n;
+            best = n;
+        }
+        return best;
+    }
+
+    private String folder(long num, int seq, Map<Long, String> known, int depth) {
+        if (num == ROOT) return "";
+        long key = num << 16 | seq;
+        String p = known.get(key);
+        if (p != null) return p;
+        p = "/" + Lang.t("dossier inconnu ") + num;
+        try {
+            Rec r = parse(num, rawRecord(num), false);
+            // A folder deleted since then has a sequence number one higher; any other gap means the record was reused.
+            boolean same = r.isDir() && (r.seq == seq || (!r.inUse() && r.seq == (seq + 1 & 0xFFFF)));
+            Object[] n = same && depth < 64 ? nameOf(r) : null;
+            if (n != null) p = folder((Long) n[1], (Integer) n[2], known, depth + 1) + "/" + n[0];
+        } catch (IOException e) {
+            // the folder is not known any more
+        }
+        known.put(key, p);
+        return p;
+    }
+
+    /** Goes through the whole MFT: a deleted file keeps its record, its name and the list of its clusters. */
+    @Override List<Deleted.Item> deleted(Extractor.Monitor m) throws IOException {
+        List<Deleted.Item> out = new ArrayList<Deleted.Item>();
+        Map<Long, String> known = new java.util.HashMap<Long, String>();
+        int many = Math.max(1, (1 << 20) / recordBytes);
+        byte[] all = new byte[many * recordBytes], b = new byte[recordBytes];
+        for (long from = 0; from < mftRecords; from += many) {
+            if (m != null) {
+                if (m.cancelled()) break;
+                m.progress(out.size(), from, Lang.t("Lecture de la MFT"));
+            }
+            int count = (int) Math.min(many, mftRecords - from);
+            try {
+                readRuns(mftRuns, from * recordBytes, all, 0, count * recordBytes, Long.MAX_VALUE);
+            } catch (IOException e) {
+                continue;
+            }
+            for (int i = 0; i < count; i++) {
+                int o = i * recordBytes;
+                long num = from + i;
+                if (num < 24 || all[o] != 'F' || (all[o + 22] & 3) != 0 || Bin.u64(all, o + 32) != 0) continue;
+                System.arraycopy(all, o, b, 0, recordBytes);
+                try {
+                    Deleted.Item d = deleted(num, b, known);
+                    if (d != null) out.add(d);
+                } catch (IOException | RuntimeException e) {
+                    // a record partly overwritten: nothing to get from it
+                }
+            }
+        }
+        return out;
+    }
+
+    private Deleted.Item deleted(long num, byte[] raw, Map<Long, String> known) throws IOException {
+        Rec r = parse(num, raw, false);
+        Attr list = r.find(AT_ATTRIBUTE_LIST, "");
+        if (list != null) {
+            byte[] v = attrBytes(list, 1 << 20);
+            Set<Long> more = new HashSet<Long>();
+            for (int q = 0; q + 26 <= v.length; q += Math.max(26, Bin.u16(v, q + 4))) more.add(Bin.u64(v, q + 16) & REF_MASK);
+            more.remove(num);
+            for (long e : more) {
+                byte[] x = rawRecord(e);
+                // The extension record must still belong to this file.
+                if ((x[22] & 1) != 0 || (Bin.u64(x, 32) & REF_MASK) != num) return null;
+                for (Attr a : parse(e, x, false).attrs) if (a.type != AT_ATTRIBUTE_LIST) r.attrs.add(a);
+            }
+        }
+        Object[] n = nameOf(r);
+        final Attr data = merged(r, AT_DATA, "");
+        if (n == null || data == null || data.dataSize <= 0 || data.encrypted()) return null;
+        final Rec rec = r;
+        final Attr rp = r.find(AT_REPARSE_POINT, "");
+        final boolean packed = rp != null && rp.resident && rp.value.length >= 8 && Bin.u32(rp.value, 0) == Wof.TAG;
+        Deleted.Item d = new Deleted.Item() {
+            @Override void copy(OutputStream out, long max) throws IOException {
+                if (packed) copyWof(rec, rp.value, data.dataSize, out, max);
+                else copyAttr(data, out, max);
+            }
+        };
+        d.name = (String) n[0];
+        d.folder = folder((Long) n[1], (Integer) n[2], known, 0);
+        d.size = data.dataSize;
+        Attr si = r.find(AT_STANDARD_INFORMATION, "");
+        if (si != null && si.resident && si.value.length >= 16) d.mtime = time(Bin.u64(si.value, 8));
+        Attr on = packed ? merged(r, AT_DATA, Wof.STREAM) : data;
+        if (on != null && !on.resident) {
+            long max = totalBytes / clusterBytes;
+            for (long[] run : on.runs) {
+                if (run[1] < 0) continue;
+                if (run[1] + run[2] > max) return null;
+                d.where.add(new long[] { base + run[1] * clusterBytes, run[2] * clusterBytes });
+            }
+            if (d.where.isEmpty()) return null;
+        }
+        return d;
+    }
+
+    @Override byte[] read(Entry file, long pos, int n) throws IOException {
+        Rec r = file.handle instanceof Node ? ((Node) file.handle).rec : null;
+        Attr data = r == null ? null : merged(r, AT_DATA, "");
+        if (data == null || data.compressed() || data.encrypted() || r.find(AT_REPARSE_POINT, "") != null) return super.read(file, pos, n);
+        byte[] b = new byte[n];
+        int k = (int) Math.max(0, Math.min(n, data.dataSize - pos));
+        if (k > 0) readAttr(data, pos, b, 0, k);
+        return b;
+    }
+
+    @Override String uuid() { return serial == 0 ? null : String.format("%016X", serial); }
+
+    @Override long length() { return totalBytes; }
+
+    /** True when no cluster holds the data. */
+    private static boolean empty(Attr a) {
+        if (a.resident) return false;
+        for (long[] r : a.runs) if (r[1] >= 0) return false;
+        return true;
+    }
+
+    /**
+     * A file compressed by Windows ("Compact OS"): a table gives the position of each chunk after the first, in 4 or 8
+     * bytes depending on the size of the file, then the chunks follow. A chunk that did not shrink is stored as is.
+     */
+    private void copyWof(Rec r, byte[] reparse, long size, OutputStream out, long max) throws IOException {
+        int method = Wof.algorithm(reparse);
+        if (method < 0) throw new IOException(Lang.t("contenu rangé dans une image WIM de Windows (WIMBoot), non pris en charge"));
+        Attr c = merged(r, AT_DATA, Wof.STREAM);
+        if (c == null) throw new IOException(Lang.t("fichier compressé par Windows : données compressées introuvables"));
+        int chunk = Wof.chunkSize(method), width = size > 0xFFFFFFFFL ? 8 : 4;
+        long chunks = (size + chunk - 1) / chunk, start = (chunks - 1) * width, body = c.dataSize - start, total = Math.min(size, max);
+        byte[] in = new byte[chunk], table = new byte[1 << 16];
+        long tableAt = -1, from = 0;
+        for (long i = 0; i < chunks && i * chunk < total; i++) {
+            long to = body;
+            if (i < chunks - 1) {
+                long at = i * width;
+                if (tableAt < 0 || at >= tableAt + table.length) {
+                    tableAt = at / table.length * table.length;
+                    readAttr(c, tableAt, table, 0, (int) Math.min(table.length, start - tableAt));
+                }
+                to = width == 4 ? Bin.u32(table, (int) (at - tableAt)) : Bin.u64(table, (int) (at - tableAt));
+            }
+            int plain = (int) Math.min(chunk, size - i * chunk);
+            if (to <= from || to - from > plain || to > body) throw new IOException(Lang.t("données compressées par Windows endommagées"));
+            int n = (int) (to - from);
+            if (before(out, Math.min(plain, total - i * chunk))) {
+                from = to;
+                continue;
+            }
+            readAttr(c, start + from, in, 0, n);
+            byte[] d = n == plain ? in : Wof.decode(method, in, n, plain);
+            out.write(d, 0, (int) Math.min(plain, total - i * chunk));
+            from = to;
+        }
     }
 }

@@ -31,9 +31,16 @@ final class XfsFs extends FileSystem {
         }
     }
 
+    private final String id;
+
+    @Override String uuid() { return id; }
+
+    @Override long length() { return dblocks * bs; }
+
     private XfsFs(DiskImage img, long base, byte[] s) throws IOException {
         this.img = img;
         this.base = base;
+        id = uuid(s, 32);
         bs = (int) Bin.be32(s, 4);
         dblocks = Bin.be64(s, 8);
         rootIno = Bin.be64(s, 56);
@@ -158,6 +165,8 @@ final class XfsFs extends FileSystem {
 
     // ---------------------------------------------------------------- FileSystem
 
+    @Override boolean parallel() { return true; }
+
     @Override public String typeName() { return v5 ? "XFS v5" : "XFS v4"; }
 
     private Entry entry(Entry dir, String name, Ino i) throws IOException {
@@ -245,11 +254,13 @@ final class XfsFs extends FileSystem {
     @Override public void copy(Entry file, OutputStream out, long max) throws IOException {
         Ino i = (Ino) file.handle;
         long left = Math.min(i.size, max), pos = 0;
-        byte[] buf = new byte[1 << 20];
+        byte[] buf = buffer(left);
         while (left > 0) {
             int k = (int) Math.min(buf.length, left);
-            read(i, pos, buf, 0, k);
-            out.write(buf, 0, k);
+            if (!before(out, k)) {
+                read(i, pos, buf, 0, k);
+                out.write(buf, 0, k);
+            }
             pos += k;
             left -= k;
         }

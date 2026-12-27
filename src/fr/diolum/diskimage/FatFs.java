@@ -44,7 +44,14 @@ public final class FatFs extends FileSystem {
         totalBytes = total * bps;
         int lab = bits == 32 ? 71 : 43, sig = bits == 32 ? 66 : 38;
         if (Bin.u8(b, sig) == 0x29) volumeLabel = Bin.latin1(b, lab, 11).trim();
+        serial = Bin.u32(b, sig + 1);
     }
+
+    private final long serial;
+
+    @Override String uuid() { return String.format("%04X-%04X", serial >>> 16, serial & 0xFFFF); }
+
+    @Override long length() { return totalBytes; }
 
     public static FatFs probe(DiskImage img, long base, long maxBytes) {
         try {
@@ -61,6 +68,8 @@ public final class FatFs extends FileSystem {
             return null;
         }
     }
+
+    @Override boolean parallel() { return true; }
 
     @Override public String typeName() { return "FAT" + bits; }
 
@@ -102,14 +111,24 @@ public final class FatFs extends FileSystem {
     }
 
     private void copyChain(long cluster, long size, OutputStream out) throws IOException {
-        byte[] buf = new byte[clusterBytes];
+        int most = Math.max(1, (1 << 20) / clusterBytes);
+        byte[] buf = new byte[(int) Math.min((long) most * clusterBytes, Math.max(size, 1))];
         long left = size, guard = clusters + 2;
         while (left > 0 && cluster >= 2 && cluster < clusters + 2 && guard-- > 0) {
-            int n = (int) Math.min(left, clusterBytes);
-            img.read(dataPos + (cluster - 2) * clusterBytes, buf, 0, n);
-            out.write(buf, 0, n);
-            left -= n;
+            // Clusters that follow one another on the disk are read in one go.
+            long first = cluster;
+            int run = 1;
             cluster = next(cluster);
+            while (cluster == first + run && run < most && (long) run * clusterBytes < left && cluster < clusters + 2 && guard-- > 0) {
+                run++;
+                cluster = next(cluster);
+            }
+            int n = (int) Math.min(left, (long) run * clusterBytes);
+            if (!before(out, n)) {
+                img.read(dataPos + (first - 2) * clusterBytes, buf, 0, n);
+                out.write(buf, 0, n);
+            }
+            left -= n;
         }
         if (left > 0) throw new IOException(Lang.t("chaîne de clusters interrompue"));
     }
@@ -217,13 +236,7 @@ public final class FatFs extends FileSystem {
             long cluster = Bin.u16(d, p + 26) | (bits == 32 ? (long) Bin.u16(d, p + 20) << 16 : 0);
             long size = Bin.u32(d, p + 28);
             int time = Bin.u16(d, p + 22), date = Bin.u16(d, p + 24);
-            long mtime = 0;
-            if (date != 0) {
-                Calendar c = Calendar.getInstance();
-                c.clear();
-                c.set(1980 + (date >> 9), ((date >> 5) & 15) - 1, date & 31, time >> 11, (time >> 5) & 63, (time & 31) * 2);
-                mtime = c.getTimeInMillis() / 1000;
-            }
+            long mtime = date(date, time);
             boolean isDir = (attr & 0x10) != 0;
             l.add(new Entry(this, name, dir.childPath(name), isDir ? 'd' : '-', isDir ? 0 : size, mtime, -1, 0, 0, 1,
                     cluster, null, -1, new long[] { cluster, size, firstSlot, p / 32 }));
@@ -235,6 +248,158 @@ public final class FatFs extends FileSystem {
         if (!file.isFile()) throw new IOException(Lang.t("ce n'est pas un fichier : ") + file.path);
         long[] h = (long[]) file.handle;
         copyChain(h[0], Math.min(h[1], max), out);
+    }
+
+    // ---------------------------------------------------------------- deleted files
+
+    /**
+     * Goes through the folders, deleted ones included. Deleting a file replaces the first byte of its name and frees its
+     * clusters, whose order is lost: they are supposed to follow one another, skipping those in use.
+     */
+    @Override List<Deleted.Item> deleted(Extractor.Monitor m) throws IOException {
+        List<Deleted.Item> out = new ArrayList<Deleted.Item>();
+        deleted("", dirBytes(root()), 0, out, new java.util.HashSet<Long>(), m, 0);
+        return out;
+    }
+
+    private void deleted(String path, byte[] d, long near, List<Deleted.Item> out, java.util.Set<Long> seen, Extractor.Monitor m, int depth) throws IOException {
+        if (depth > 40) return;
+        if (m != null) {
+            if (m.cancelled()) return;
+            m.progress(out.size(), 0, path.isEmpty() ? "/" : path);
+        }
+        for (int p = 0; p + 32 <= d.length; p += 32) {
+            int first = Bin.u8(d, p), attr = Bin.u8(d, p + 11);
+            if (first == 0) break;
+            if ((attr & 0x3F) == 0x0F || (attr & 0x08) != 0 || first == '.' || (attr & 0xC0) != 0) continue;
+            boolean gone = first == 0xE5, isDir = (attr & 0x10) != 0;
+            String name = oldName(d, p);
+            if (name == null) continue;
+            long cluster = Bin.u16(d, p + 26) | (bits == 32 ? (long) Bin.u16(d, p + 20) << 16 : 0), size = Bin.u32(d, p + 28);
+            // Windows erases the high half of the first cluster number on FAT32: it is close to that of the folder.
+            if (gone && bits == 32 && cluster >>> 16 == 0 && clusters > 65536) cluster = high(cluster, near, isDir, size);
+            if (cluster < 2 || cluster >= clusters + 2) continue;
+            if (isDir) {
+                if (!seen.add(cluster)) continue;
+                byte[] in;
+                if (gone) {
+                    in = img.read(dataPos + (cluster - 2) * clusterBytes, clusterBytes);
+                    // A folder starts with "." whose cluster is its own; otherwise something else has taken the place.
+                    if (in[0] != '.' || in[1] != ' ' || (Bin.u16(in, 26) | (bits == 32 ? (long) Bin.u16(in, 20) << 16 : 0)) != cluster) continue;
+                } else {
+                    in = dirBytes(new Entry(this, "", "/", 'd', 0, 0, -1, 0, 0, 1, 0, null, -1, new long[] { cluster, 0, -1, -1 }));
+                }
+                deleted(path + "/" + name, in, cluster, out, seen, m, depth + 1);
+                continue;
+            }
+            if (!gone && depth == 0) continue;
+            if (!gone && next(cluster) != 0) continue;   // a file that is still there
+            if (size == 0) continue;
+            Deleted.Item i = guess(cluster, size);
+            if (i == null) continue;
+            i.name = name;
+            i.folder = path.isEmpty() ? "/" : path;
+            i.size = size;
+            i.mtime = date(Bin.u16(d, p + 24), Bin.u16(d, p + 22));
+            out.add(i);
+        }
+    }
+
+    private static long date(int date, int time) {
+        if (date == 0) return 0;
+        Calendar c = Calendar.getInstance();
+        c.clear();
+        c.set(1980 + (date >> 9), ((date >> 5) & 15) - 1, date & 31, time >> 11, (time >> 5) & 63, (time & 31) * 2);
+        return c.getTimeInMillis() / 1000;
+    }
+
+    /** The name of a deleted entry: the long one from the entries before it, if they go with it, or the short one. */
+    private static String oldName(byte[] d, int p) {
+        StringBuilder s = new StringBuilder();
+        int sum = -1;
+        for (int q = p - 32; q >= 0 && (Bin.u8(d, q + 11) & 0x3F) == 0x0F && s.length() < 260; q -= 32) {
+            if (sum < 0) sum = Bin.u8(d, q + 13);
+            else if (sum != Bin.u8(d, q + 13)) break;
+            byte[] u = new byte[26];
+            System.arraycopy(d, q + 1, u, 0, 10);
+            System.arraycopy(d, q + 14, u, 10, 12);
+            System.arraycopy(d, q + 28, u, 22, 4);
+            String t = new String(u, StandardCharsets.UTF_16LE);
+            int end = t.indexOf('\0');
+            s.append(end >= 0 ? t.substring(0, end) : t);
+            if (end >= 0 || (d[q] & 0x40) != 0 && Bin.u8(d, q) != 0xE5) break;
+        }
+        // The checksum of the short name, kept with the long one, gives back the first character that was erased.
+        int first = Bin.u8(d, p), lost = -1;
+        if (sum >= 0) {
+            for (int c = first == 0xE5 ? 0x21 : first; c <= (first == 0xE5 ? 0xFF : first) && lost < 0; c++) {
+                int x = c;
+                for (int k = 1; k < 11; k++) x = ((x & 1) << 7 | x >> 1) + Bin.u8(d, p + k) & 0xFF;
+                if (x == sum) lost = c;
+            }
+            if (lost < 0) s.setLength(0);
+        }
+        for (int k = 0; k < s.length(); k++) if (s.charAt(k) < 32) return null;
+        if (s.length() > 0) return s.toString();
+        String stem = Bin.latin1(d, p + 1, 7), ext = Bin.latin1(d, p + 8, 3).trim();
+        char c = first == 0xE5 ? lost > 0 ? (char) lost : '_' : first == 5 ? (char) 0xE5 : (char) first;
+        stem = (c + stem).trim();
+        for (char x : (stem + ext).toCharArray()) if (x < 32) return null;
+        int flags = Bin.u8(d, p + 12);
+        if ((flags & 0x08) != 0) stem = stem.toLowerCase(java.util.Locale.ROOT);
+        if ((flags & 0x10) != 0) ext = ext.toLowerCase(java.util.Locale.ROOT);
+        return ext.isEmpty() ? stem : stem + "." + ext;
+    }
+
+    /** The full first cluster of a deleted FAT32 entry whose high half was erased: the free candidate nearest to the folder. */
+    private long high(long low, long near, boolean isDir, long size) throws IOException {
+        long from = near >>> 16, most = clusters + 1 >>> 16;
+        long best = low;
+        for (long k = 0; k <= Math.min(most, 64); k++) {
+            for (long h : k == 0 ? new long[] { from } : new long[] { from + k, from - k }) {
+                long c = h << 16 | low;
+                if (h < 0 || c < 2 || c >= clusters + 2 || next(c) != 0) continue;
+                byte[] b = img.read(dataPos + (c - 2) * clusterBytes, 512);
+                if (isDir ? b[0] == '.' && b[1] == ' ' && Bin.u16(b, 26) == low && Bin.u16(b, 20) == h : Carver.known(b)) return c;
+                if (best == low && h == from) best = c;
+            }
+        }
+        return best;
+    }
+
+    private Deleted.Item guess(long cluster, long size) throws IOException {
+        if (next(cluster) != 0) return null;
+        final List<long[]> runs = new ArrayList<long[]>();
+        long need = (size + clusterBytes - 1) / clusterBytes, c = cluster;
+        boolean straight = true;
+        for (; need > 0 && c < clusters + 2; c++) {
+            if (next(c) != 0) {
+                straight = false;
+                continue;
+            }
+            addRun(runs, dataPos + (c - 2) * clusterBytes, clusterBytes);
+            need--;
+        }
+        if (need > 0) return null;
+        final long total = size;
+        Deleted.Item i = new Deleted.Item() {
+            @Override void copy(OutputStream out, long max) throws IOException {
+                long left = Math.min(total, max);
+                byte[] buf = buffer(left);
+                for (long[] r : runs) {
+                    for (long p = 0; p < r[1] && left > 0;) {
+                        int n = (int) Math.min(Math.min(buf.length, left), r[1] - p);
+                        img.read(r[0] + p, buf, 0, n);
+                        out.write(buf, 0, n);
+                        p += n;
+                        left -= n;
+                    }
+                }
+            }
+        };
+        i.where.addAll(runs);
+        i.guessed = !straight;
+        return i;
     }
 
     // ---------------------------------------------------------------- editing

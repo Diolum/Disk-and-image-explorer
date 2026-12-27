@@ -6,12 +6,19 @@ import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.zip.CRC32;
 
 /**
  * Copies a whole disk or a single partition to an image file, and converts an open image to another format.
@@ -165,20 +172,26 @@ final class Imager {
         Result r = new Result();
         r.bytes = length;
         MessageDigest md = md5();
+        // A checksum per piece, to compare the image read back with what was written.
+        int[] sums = verify && padded / CHUNK < Integer.MAX_VALUE - 16 ? new int[(int) ((padded + CHUNK - 1) / CHUNK)] : null;
         RandomAccessFile w = new RandomAccessFile(out, "rw");
         boolean ok = false;
         try {
             w.setLength(0);
             Sink sink = format.equals("vmdk") ? new VmdkSink(w, padded, out.getName()) : format.equals("vhd") ? new VhdSink(w, padded)
                     : format.equals("vdi") ? new VdiSink(w, padded) : new RawSink(w, padded);
-            Reader in = new Reader(src, start, length, skip, r);
-            byte[] buf = new byte[CHUNK];
-            for (long p = 0; p < padded; p += CHUNK) {
-                int n = (int) Math.min(CHUNK, padded - p);
-                in.read(p, buf, n);
-                md.update(buf, 0, n);
-                r.stored += sink.write(p, buf, n);
-                step(m, p + n, Lang.t("Copie vers ") + out.getName());
+            final Reader in = new Reader(src, start, length, skip, r);
+            Pump pump = new Pump(padded, md) {
+                @Override void read(long pos, byte[] b, int n) throws IOException { in.read(pos, b, n); }
+            };
+            try {
+                for (Piece x = pump.next(); x != null; x = pump.next()) {
+                    if (sums != null) sums[(int) (x.pos / CHUNK)] = x.sum();
+                    r.stored += sink.write(x.pos, x.buf, x.n);
+                    step(m, x.pos + x.n, Lang.t("Copie vers ") + out.getName());
+                }
+            } finally {
+                pump.close();
             }
             sink.finish();
             r.fileBytes = w.length();
@@ -193,19 +206,22 @@ final class Imager {
             if (!ok) out.delete();
         }
         r.md5 = hex(md.digest());
-        if (verify) {
-            DiskImage v = DiskImage.open(out);
+        if (sums != null) {
+            final DiskImage v = DiskImage.open(out);
             try {
                 if (v.size() < padded) throw new IOException(Lang.t("vérification : l'image relue fait ") + v.size() + Lang.t(" octets au lieu de ") + padded);
-                MessageDigest again = md5();
-                byte[] buf = new byte[CHUNK];
-                for (long p = 0; p < padded; p += CHUNK) {
-                    int n = (int) Math.min(CHUNK, padded - p);
-                    v.read(p, buf, 0, n);
-                    again.update(buf, 0, n);
-                    step(m, padded + p + n, Lang.t("Vérification de ") + out.getName());
+                Pump pump = new Pump(padded, null) {
+                    @Override void read(long pos, byte[] b, int n) throws IOException { v.read(pos, b, 0, n); }
+                };
+                try {
+                    for (Piece x = pump.next(); x != null; x = pump.next()) {
+                        if (x.sum() != sums[(int) (x.pos / CHUNK)])
+                            throw new IOException(Lang.t("vérification : l'image relue ne redonne pas le contenu copié"));
+                        step(m, padded + x.pos + x.n, Lang.t("Vérification de ") + out.getName());
+                    }
+                } finally {
+                    pump.close();
                 }
-                if (!hex(again.digest()).equals(r.md5)) throw new IOException(Lang.t("vérification : l'image relue ne redonne pas le contenu copié"));
                 r.verified = true;
             } finally {
                 v.close();
@@ -213,6 +229,84 @@ final class Imager {
         }
         r.millis = System.currentTimeMillis() - t0;
         return r;
+    }
+
+    /** A piece of the content, between its reading and its writing. */
+    private static final class Piece {
+        final byte[] buf = new byte[CHUNK];
+        long pos;
+        int n;
+        Future<?> ready, hashed;
+
+        int sum() {
+            CRC32 c = new CRC32();
+            c.update(buf, 0, n);
+            return (int) c.getValue();
+        }
+    }
+
+    /**
+     * Reads a content from start to end a few pieces ahead, on a thread of its own, and computes its MD5 hash on another
+     * one, while the caller writes the piece it was given. A piece is reused once next() has been called again.
+     */
+    private abstract static class Pump {
+        private static final int PIECES = 4;
+        private final ExecutorService reader = Executors.newSingleThreadExecutor(Ordered.daemons("diskimage-lecture")),
+                hasher = Executors.newSingleThreadExecutor(Ordered.daemons("diskimage-md5"));
+        private final long total;
+        private final MessageDigest md;
+        private final ArrayDeque<Piece> free = new ArrayDeque<Piece>(), coming = new ArrayDeque<Piece>();
+        private long asked;
+        private Piece given;
+
+        Pump(long total, MessageDigest md) {
+            this.total = total;
+            this.md = md;
+            for (int i = 0; i < PIECES; i++) free.add(new Piece());
+        }
+
+        abstract void read(long pos, byte[] b, int n) throws IOException;
+
+        /** The next piece, filled; null at the end, once the hash is complete. */
+        Piece next() throws IOException {
+            if (given != null) {
+                if (given.hashed != null) Ordered.get(given.hashed);
+                free.add(given);
+                given = null;
+            }
+            while (asked < total && !free.isEmpty()) {
+                final Piece x = free.poll();
+                x.pos = asked;
+                x.n = (int) Math.min(CHUNK, total - asked);
+                x.ready = reader.submit(new Callable<Void>() {
+                    @Override public Void call() throws IOException {
+                        read(x.pos, x.buf, x.n);
+                        return null;
+                    }
+                });
+                asked += x.n;
+                coming.add(x);
+            }
+            final Piece x = coming.poll();
+            if (x == null) return null;
+            Ordered.get(x.ready);
+            if (md != null) x.hashed = hasher.submit(new Runnable() {
+                @Override public void run() { md.update(x.buf, 0, x.n); }
+            });
+            given = x;
+            return x;
+        }
+
+        /** Stops the two threads; the source is not used any more once this returns. */
+        void close() {
+            reader.shutdownNow();
+            hasher.shutdown();
+            try {
+                reader.awaitTermination(60, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
     }
 
     private static void step(Extractor.Monitor m, long done, String what) throws IOException {
@@ -236,7 +330,13 @@ final class Imager {
     }
 
     private static boolean zero(byte[] b, int off, int n) {
-        for (int i = off; i < off + n; i++) if (b[i] != 0) return false;
+        int i = off, end = off + n;
+        for (; i + 64 <= end; i += 64) {
+            int x = 0;
+            for (int k = i; k < i + 64; k++) x |= b[k];
+            if (x != 0) return false;
+        }
+        for (; i < end; i++) if (b[i] != 0) return false;
         return true;
     }
 

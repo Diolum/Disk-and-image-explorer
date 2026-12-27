@@ -9,6 +9,8 @@ public final class Volume {
     public String name;
     /** Mount point under Unix (/, /stand, /home...), null if unknown. */
     public String mount;
+    /** The operating system installed on this partition, null if none was recognized. */
+    public String system;
     /** HTFS, EAFS, NTFS, exFAT, FAT32, ext4, swap... */
     public String kind;
     /** Volume label or GPT partition name, null if none. */

@@ -3,16 +3,17 @@ DiskImage Explorer 1.0 (diolum.fr)
 
 Explore, extrait et modifie le contenu des images de disque : disques virtuels
 (VMware, VirtualBox, Hyper-V, QEMU, Parallels), images Apple (DMG, sparseimage,
-sparsebundle), images de police scientifique (EnCase E01), images brutes de disque
-ou de partition, images de CD et de DVD, et les disques branchés à l'ordinateur (disque interne, disque
-externe, clé USB, carte mémoire). Il est né pour lire les disques SCO
-OpenServer (UNIX System V) et lit aussi les disques de machines Windows, Linux,
-macOS, BSD, Solaris, IRIX, Amiga, Atari et des serveurs VMware ESXi.
+sparsebundle, ASIF), images de police scientifique (EnCase E01), images brutes de
+disque ou de partition, compressées ou non, images de CD et de DVD, et les disques
+branchés à l'ordinateur (disque interne, disque externe, clé USB, carte mémoire). Il
+est né pour lire les disques SCO OpenServer (UNIX System V) et lit aussi les disques
+de machines Windows, Linux, macOS, BSD, Solaris, IRIX, Amiga, Atari et des serveurs
+VMware ESXi.
 
-Il sert aussi au dépannage : recherche des fichiers effacés, recherche des
-partitions perdues (partition supprimée, table de partitions effacée ou abîmée),
-copie d'un disque ou d'une partition dans un fichier image, conversion d'une image
-d'un format à un autre.
+Il sert aussi au dépannage : diagnostic du disque, recherche des fichiers effacés
+(avec leur nom quand c'est possible), recherche des partitions perdues (partition
+supprimée, table de partitions effacée ou abîmée), copie d'un disque ou d'une
+partition dans un fichier image, conversion d'une image d'un format à un autre.
 
 Par défaut, l'image est ouverte en lecture seule. Elle n'est modifiée que si vous
 activez l'interrupteur « Modification » puis enregistrez vos modifications. Un disque
@@ -94,16 +95,20 @@ VMware découpé en morceaux     .vmdk            oui      oui, dans le fichier
 VMware plat (flat)             .vmdk            oui      oui, dans le fichier
 VMware compressé               .vmdk            oui      nouvelle image (1)
   (streamOptimized)
+VMware ESX, ESXi               .vmdk            oui      nouvelle image (1)
+  (vmfsSparse, seSparse)
 Archive OVA                    .ova             oui      nouvelle image (1)
 VirtualBox                     .vdi             oui      oui, dans le fichier
   (dynamique, fixe, instantané)
 Hyper-V, Virtual PC            .vhd             oui      oui, dans le fichier
   (dynamique, fixe, instantané)
-Hyper-V récent                 .vhdx            oui      nouvelle image (1)
-  (dynamique, fixe)
+Hyper-V récent                 .vhdx .avhdx     oui      nouvelle image (1)
+  (dynamique, fixe, instantané)
 QEMU                           .qcow2 .qcow     oui      nouvelle image (1)
-  (v2, v3, compressé zlib ou
-  zstd, instantané)
+  (versions 1 à 3, compressé     .qed
+  zlib ou zstd, instantané,
+  sous-clusters, fichier de
+  données séparé ; QED)
 Parallels                      .hds dans .hdd   oui      nouvelle image (1)
 Image disque Apple (UDIF)      .dmg             oui      nouvelle image (1)
   non compressée, ou compressée
@@ -113,6 +118,10 @@ Image disque Apple (UDIF)      .dmg             oui      nouvelle image (1)
 Image Apple extensible         .sparseimage     oui      nouvelle image (1)
 Paquet Apple extensible        .sparsebundle    oui      nouvelle image (1)
   (dossier ou son Info.plist)
+Image Apple ASIF (macOS 26)    .asif            oui      nouvelle image (1)
+Image Android « sparse »       .img .simg       oui      nouvelle image (1)
+Image compressée               .gz .xz .bz2     oui      nouvelle image (1)
+  (img.xz, vmdk.gz...)         .zst .zip
 EnCase / EWF                   .E01 .s01        oui      nouvelle image (1)
   (en plusieurs fichiers,      .E02 ...
   compressée ou non)
@@ -130,6 +139,10 @@ Un instantané (disque de différences) est ouvert avec son disque parent, qui d
 se trouver dans le même dossier. Une modification enregistrée va dans l'instantané,
 le disque parent n'est jamais touché. Une image découpée (.001, .E01) s'ouvre par
 son premier morceau ; les suivants doivent être dans le même dossier.
+
+Une image compressée est d'abord décompressée dans un fichier temporaire, supprimé à
+la fermeture : il faut la place de l'image entière sur le disque (les zones vides
+n'en prennent pas). Dans une archive ZIP, la plus grande image de disque est ouverte.
 
 Les images DMG chiffrées ne sont pas lues.
 
@@ -173,7 +186,9 @@ Tables de partitions
 - SGI (IRIX, volume header) ;
 - Amiga (Rigid Disk Block) ;
 - Atari (AHDI, avec partitions étendues) ;
-- volumes logiques LVM2 (linéaires) ;
+- volumes logiques LVM2 : linéaires, en bandes, en miroir (une copie suffit), légers
+  (« thin », utilisés par Proxmox) avec leurs instantanés ; un groupe étendu sur deux
+  partitions du même disque est réuni ;
 - RAID logiciel Linux (md) en miroir (RAID 1) : un disque du miroir suffit ;
 - conteneur APFS : chaque volume devient une partition ;
 - gestionnaire de volumes de VMware ESXi (LVM de VMFS), sur un seul disque ;
@@ -200,7 +215,9 @@ HTFS (SCO OpenServer 5)          oui      non
 EAFS, AFS, S51K (SCO, System V)  oui      non
 FAT12, FAT16, FAT32              oui      oui
 ext2, ext3, ext4                 oui      oui
-NTFS                             oui      non
+NTFS, avec les fichiers          oui      non
+  compressés (NTFS, et « Compact
+  OS » de Windows 10 et 11)
 exFAT                            oui      non
 HFS+, HFSX (« Mac OS étendu »,   oui      non
   journalisé ou non, sensible
@@ -216,6 +233,13 @@ XFS (v4 et v5)                   oui      non
 Btrfs (un seul disque,           oui      non
   compression zlib, LZO, zstd,
   sous-volumes)
+F2FS (Android, cartes mémoire),  oui      non
+  compression LZO, LZ4, zstd
+JFS (Linux, OS/2)                oui      non
+ReiserFS 3.5 et 3.6              oui      non
+Minix v1, v2, v3                 oui      non
+Amiga OFS et FFS (disquettes     oui      non
+  ADF, disques durs)
 SquashFS 4 (gzip, LZMA, LZO,     oui      non
   XZ, LZ4, zstd)
 cramfs, romfs                    oui      non
@@ -225,8 +249,11 @@ ISO 9660, Joliet, Rock Ridge     oui      non
 UDF 1.02 à 2.60                  oui      non
 Piste audio de CD                oui      non (lue comme un fichier WAV)
 
-Reconnus mais non lus (la partition est affichée avec son type) : swap Linux,
-LUKS, ReFS, F2FS, ZFS, JFS, ReiserFS, Minix, VMFS réparti sur plusieurs disques.
+Volumes chiffrés lus avec leur mot de passe ou leur clé : BitLocker, APFS, LUKS
+(voir plus bas).
+
+Reconnus mais non lus (la partition est affichée avec son type) : swap Linux, ReFS,
+ZFS, EROFS, NILFS2, VMFS réparti sur plusieurs disques.
 
 
 Utilisation
@@ -234,8 +261,9 @@ Utilisation
 La fenêtre ressemble au Finder de macOS et à l'Explorateur de Windows :
 
 - en haut, les boutons Précédent, Suivant et Dossier parent, puis Ouvrir, Disques,
-  Extraire, Tout extraire, Créer image et Récupérer ; à droite, le choix entre la présentation par
-  icônes et par liste, le panneau d'aperçu et l'interrupteur « Modification » ;
+  Extraire, Tout extraire, Créer image, Monter et Récupérer ; à droite, le choix entre la
+  présentation par icônes et par liste, le panneau d'aperçu et l'interrupteur
+  « Modification » ;
 - sous les boutons, le chemin du dossier affiché (cliquer sur un élément pour y
   revenir, cliquer à droite du chemin pour taper un emplacement) et le champ de
   recherche ;
@@ -249,7 +277,7 @@ Mac, la fenêtre suit le réglage clair ou sombre de macOS (au lancement).
 Ouvrir une image : bouton Ouvrir, menu Fichier, ou glisser le fichier (ou le
 dossier .sparsebundle) dans la colonne de gauche. Le sélecteur ne montre que les
 fichiers d'image reconnus par leur extension (img, bin, dmp, dump, rom, iso, nrg,
-cue, vmdk, vdi, vhd, vhdx, qcow2, dmg, sparseimage, sparsebundle, E01, 001...).
+cue, vmdk, vdi, vhd, vhdx, qcow2, dmg, sparseimage, sparsebundle, E01, 001, gz, xz...).
 Pour un fichier à l'extension inhabituelle, utiliser « Fichier, Ouvrir un fichier
 de n'importe quel type ».
 
@@ -302,8 +330,82 @@ Les droits Unix, les propriétaires, les liens et les noms adaptés figurent dan
 liste CSV.
 
 
-Volumes chiffrés : BitLocker et APFS
-------------------------------------
+Monter un disque en lecture seule (macOS, Windows)
+--------------------------------------------------
+Le bouton Monter (ou Fichier, Monter en lecture seule) fait apparaître le disque ouvert
+dans le Finder ou dans l'Explorateur, comme une clé USB : les autres programmes ouvrent
+ses fichiers directement, sans les extraire d'abord. Cela marche avec tous les systèmes
+de fichiers que le programme lit, donc aussi avec un disque SCO, Linux, Mac sous Windows,
+un volume chiffré une fois déverrouillé, ou les fichiers effacés retrouvés. On monte le
+disque entier (un dossier par partition) ou une seule partition.
+
+Rien ne peut y être écrit : toute demande d'écriture, d'effacement ou de renommage est
+refusée, et le disque ou l'image ne sont jamais modifiés.
+
+Le programme n'installe rien. Il sert les fichiers à l'ordinateur par une connexion
+interne (127.0.0.1), que les autres ordinateurs du réseau ne voient pas, et demande au
+système de s'y connecter avec ses propres outils. Le disque reste donc monté tant que le
+programme est ouvert, et il est démonté à la fermeture. Pour le démonter avant : bouton
+Monter, Démonter, ou le bouton d'éjection du Finder sur Mac.
+
+macOS : le disque est monté par NFS dans le dossier « DiskImage Explorer » de votre
+dossier personnel, sans mot de passe d'administrateur. Si macOS refuse, le programme
+essaie par WebDAV ; le disque est alors dans /Volumes.
+
+Windows : le disque reçoit une lettre (Z:, ou la première libre avant) par WebDAV, avec le
+service WebClient de Windows. Trois choses à savoir :
+- ce service est arrêté par défaut. Le programme le fait démarrer ; s'il n'y arrive pas,
+  il propose de le faire en administrateur ;
+- Windows refuse les fichiers de plus de 47,7 Mo dans un tel disque. Le programme propose
+  de porter cette limite à 4 Go, le maximum (droits d'administrateur demandés, réglage
+  conservé ensuite). Pour un fichier plus gros, utiliser Extraire ;
+- Windows recopie chaque fichier en entier avant de l'ouvrir : un gros fichier met un
+  moment à s'ouvrir. Quand le programme a été lancé en administrateur (pour lire un
+  disque de l'ordinateur), le disque est ouvert par son adresse réseau, sans lettre.
+Microsoft ne développe plus le service WebClient ; il est toujours présent dans
+Windows 11, mais pourrait disparaître d'une version future.
+
+Linux : le programme affiche une adresse dav:// à donner au gestionnaire de fichiers.
+
+Les liens symboliques restent à l'intérieur du disque monté : un lien vers /usr mène au
+/usr de ce disque, pas à celui de l'ordinateur. Sous Windows, un lien vers un fichier est
+montré comme ce fichier, et les liens vers un dossier sont absents. Les périphériques et
+les tubes nommés n'apparaissent pas. Les droits et les propriétaires d'origine ne sont
+pas appliqués, pour que tout soit lisible.
+
+La modification et le montage s'excluent : démonter avant d'activer « Modification ».
+En ligne de commande : java -jar DiskImageExplorer.jar monter image [partition] ; le disque
+est démonté quand on appuie sur Entrée.
+
+
+Diagnostic du disque
+--------------------
+À l'ouverture d'une image, le programme l'examine sans faire attendre. Le résultat
+s'affiche dans la fiche du disque (cliquer sur son nom, en haut de la colonne de
+gauche), et la fenêtre de diagnostic s'ouvre d'elle-même quand aucun fichier n'est
+accessible. Elle est aussi dans Fichier, Diagnostic du disque, et sous le bouton
+Récupérer. Un disque de l'ordinateur n'est examiné de lui-même que si rien n'y est
+lisible.
+
+Le diagnostic donne :
+- le système installé sur chaque partition : Windows (version, numéro de build et nom
+  de la machine, lus dans le registre), Linux (nom de la distribution), macOS, SCO,
+  FreeBSD, Android, AmigaOS, MS-DOS ;
+- les partitions chiffrées, à déverrouiller ;
+- ce qui est abîmé : table GPT, secteur d'amorce, système de fichiers illisible ou non
+  démonté proprement ;
+- une image incomplète, plus courte que le disque d'origine ;
+- les partitions perdues trouvées par la recherche rapide ;
+- le nombre de fichiers effacés encore récupérables avec leur nom.
+Un bouton à côté de chaque point ouvre la fonction qui convient, et « Copier le
+rapport » met le tout dans le presse-papiers. Rien n'est écrit sur le disque.
+
+Pour un disque Linux, les partitions reçoivent leur point de montage (/, /home...)
+d'après le fichier /etc/fstab, et les liens d'une partition à l'autre sont suivis.
+
+
+Volumes chiffrés : BitLocker, LUKS et APFS
+------------------------------------------
 Un volume chiffré apparaît à gauche avec un cadenas. Un clic dessus ouvre la
 demande de déverrouillage ; elle est aussi dans Fichier, Déverrouiller un volume
 chiffré. Une fois déverrouillé, le volume s'explore, s'extrait et se prévisualise
@@ -338,6 +440,16 @@ sortir d'un disque BitLocker une image lisible partout. Une partition restée
 verrouillée, et le disque entier, sont copiés tels quels : l'image reste chiffrée
 et se déverrouille comme l'original.
 
+LUKS (disques chiffrés de Linux), versions 1 et 2, se déverrouille avec l'un de ses
+mots de passe ou un fichier de clé. Le contenu peut être un système de fichiers ou,
+comme dans l'installation chiffrée d'Ubuntu, Debian ou Fedora, un groupe de volumes
+LVM : ses volumes (root, home, swap...) apparaissent alors dans la liste. Chiffrements
+lus : AES-XTS et AES-CBC, 128 et 256 bits, secteurs de 512 à 4096 octets ; calcul de
+clé PBKDF2 (SHA-1, SHA-256, SHA-512) et Argon2. Un mot de passe LUKS2 protégé par
+Argon2 demande souvent 1 Go de mémoire et quelques secondes. Si l'en-tête est abîmé,
+sa seconde copie (LUKS2) est utilisée. Un volume déverrouillé est en lecture seule, et
+son image est copiée déchiffrée.
+
 APFS chiffré (disque externe formaté en « APFS chiffré », volume protégé par
 FileVault) se déverrouille avec le mot de passe d'un utilisateur du volume ou sa
 clé de secours (celle que macOS affiche à l'activation de FileVault, tirets
@@ -352,15 +464,27 @@ Ce qui ne se déverrouille pas ici :
   par la puce du Mac et ne quittent pas la machine, même avec le bon mot de passe ;
 - les volumes d'iPhone et d'iPad, où chaque fichier a sa propre clé ;
 - un volume APFS dont le chiffrement ou le déchiffrement était en cours ;
-- LUKS et les images DMG chiffrées.
+- un volume LUKS chiffré avec Serpent, Twofish ou Camellia, ou par le disque lui-même
+  (OPAL), et les images DMG chiffrées.
 
 
 Retrouver des fichiers effacés
 ------------------------------
 Un fichier effacé reste en général sur le disque tant que sa place n'a pas été
 réutilisée. Le bouton Récupérer, puis « Rechercher des fichiers effacés » (aussi
-dans le menu Fichier), parcourt les zones libres et reconnaît les fichiers à leur contenu, comme le fait
-PhotoRec. Cela marche sur une image comme sur un disque de l'ordinateur.
+dans le menu Fichier), les cherche de deux façons, sur une image comme sur un disque
+de l'ordinateur.
+
+1. Par le système de fichiers, en quelques secondes : NTFS, FAT et exFAT gardent la
+   description d'un fichier effacé tant que sa place dans la table ou le dossier n'est
+   pas reprise. Ces fichiers reviennent avec leur nom, leur dossier et leur date, sous
+   « Fichiers effacés de p1 ». Ceux dont une partie du contenu a été reprise par un autre
+   fichier sont rangés à part, dans « en partie écrasés ». En FAT, l'ordre des morceaux
+   est perdu : un fichier qui était fragmenté peut ressortir abîmé, et la première
+   lettre d'un nom court est remplacée par _ quand elle ne peut pas être retrouvée.
+2. Par leur contenu, comme le fait PhotoRec : le programme parcourt les zones libres et
+   reconnaît le début des fichiers. Les noms sont perdus. Un fichier déjà retrouvé avec
+   son nom n'est pas donné une seconde fois.
 
 Zone à parcourir :
 - zones libres de tout le disque : espace libre des partitions FAT, exFAT, NTFS et
@@ -391,26 +515,27 @@ PNG, entrées ZIP, répertoires TIFF, boîtes MP4...), ce qui donne des fichiers
 complets. Un fichier dont la suite a été écrasée est écarté rapidement ; la fenêtre
 de progression indique le fichier en cours d'examen.
 
-Les fichiers retrouvés apparaissent à gauche dans « Fichiers retrouvés », rangés
-par type, avec un nom tiré de leur position sur le disque (f0000123456.jpg). On
-peut les prévisualiser, les glisser sur le bureau ou les extraire comme les autres.
+Les fichiers reconnus à leur contenu apparaissent à gauche dans
+« Fichiers retrouvés », rangés par type, avec un nom tiré de leur position sur le disque
+(f0000123456.jpg). On peut les prévisualiser, les glisser sur le bureau ou les extraire
+comme les autres.
 Le disque n'est jamais modifié ; la recherche peut être arrêtée à tout moment en
-gardant ce qui a déjà été trouvé.
+gardant ce qui a déjà été trouvé. Un secteur illisible n'arrête pas la recherche.
 
-Limites : les DWG au format 2007 à 2009 ne sont pas retrouvés. Les fichiers de
-texte (SVG, OBJ, STL texte, sources Java) ne sont reconnus que s'ils commencent
-comme le veut leur format : un source Java doit débuter par package, import ou un
-commentaire suivi de l'un d'eux. Un EXE qui porte des données ajoutées après ses
-sections (installateur, archive auto-extractible) ressort sans ces données. Un
-fichier TAR est rendu avec le remplissage de fin que tar écrit d'ordinaire. Une
-image de disque trouvée dans une zone libre est rendue en un seul fichier, et les
-fichiers qu'elle contient sont aussi listés à part. Pour les formats
+Limites de la recherche par contenu : les DWG au format 2007 à 2009 ne sont pas
+retrouvés. Les fichiers de texte (SVG, OBJ, STL texte, sources Java) ne sont reconnus
+que s'ils commencent comme le veut leur format : un source Java doit débuter par
+package, import ou un commentaire suivi de l'un d'eux. Un EXE qui porte des données
+ajoutées après ses sections (installateur, archive auto-extractible) ressort sans ces
+données. Un fichier TAR est rendu avec le remplissage de fin que tar écrit
+d'ordinaire. Une image de disque trouvée dans une zone libre est rendue en un seul
+fichier, et les fichiers qu'elle contient sont aussi listés à part. Pour les formats
 qui notent leur taille dans l'en-tête (BMP, WAV, AVI, TIFF, RAW, PSD, DWG...), un
-fichier en partie écrasé ressort à sa taille d'origine avec une fin abîmée.
-Les noms et dates d'origine sont perdus ; un fichier dont les morceaux
-étaient dispersés sur le disque, ou dont la place a été en partie réutilisée, est
-retrouvé incomplet ou pas du tout. Les fichiers effacés d'un SSD sont souvent
-vidés par le disque lui-même (TRIM) et ne peuvent plus être retrouvés.
+fichier en partie écrasé ressort à sa taille d'origine avec une fin abîmée. Les noms
+et dates d'origine sont perdus ; un fichier dont les morceaux étaient dispersés sur le
+disque, ou dont la place a été en partie réutilisée, est retrouvé incomplet ou pas du
+tout. Les fichiers effacés d'un SSD sont souvent vidés par le disque lui-même (TRIM)
+et ne peuvent plus être retrouvés.
 
 
 Retrouver des partitions perdues
@@ -429,9 +554,10 @@ Deux recherches :
   complète du disque et retrouve aussi une partition placée à un endroit inhabituel.
 
 Ce qui est reconnu : NTFS, exFAT, FAT12, FAT16, FAT32, ext2, ext3, ext4, HFS, HFS+,
-APFS, XFS, Btrfs, UFS, SquashFS, VMFS, HTFS et EAFS de SCO, volumes LVM2, et, sans
-pouvoir en lire le contenu, swap Linux, BitLocker, LUKS et ReFS. Un candidat n'est
-retenu que si son dossier racine se lit vraiment, ce qui écarte les fausses pistes.
+APFS, XFS, Btrfs, F2FS, JFS, ReiserFS, UFS, SquashFS, VMFS, HTFS et EAFS de SCO,
+volumes LVM2, volumes chiffrés BitLocker et LUKS, et, sans pouvoir en lire le contenu,
+swap Linux et ReFS. Un candidat n'est retenu que si son dossier racine se lit vraiment,
+ce qui écarte les fausses pistes.
 
 Quand le début d'une partition est détruit (secteur d'amorce ou superbloc écrasé),
 la recherche utilise la copie de secours que le système de fichiers garde
@@ -467,7 +593,10 @@ dans le menu Fichier), réécrit sur le disque ce que le programme a reconstruit
 
 - la table de partitions MBR ou GPT : la copie de secours GPT de la fin du disque est
   recopiée sur la table principale abîmée (ou l'inverse), et une table effacée est
-  reconstruite à partir des partitions retrouvées ;
+  reconstruite à partir des partitions retrouvées.
+  La copie de secours n'est pas écrite quand une partition occupe la fin du disque
+  (image incomplète, disque plein jusqu'au bout), et le MBR d'un disque qui garde les
+  restes d'un ancien GPT n'est pas remplacé ;
 - les secteurs d'amorce et les superblocs : la copie de secours qu'un système de
   fichiers garde ailleurs (dernier secteur pour NTFS, copie interne pour FAT32 et
   exFAT, superbloc d'un groupe pour ext2/3/4, fin du volume pour HFS+) est recopiée
@@ -681,6 +810,8 @@ java -jar DiskImageExplorer.jar partitions image [--approfondi]
 java -jar DiskImageExplorer.jar image source destination [--partition nom]
      [--format vmdk|vhd|vdi|img] [--sans-espace-libre] [--sans-verification]
 java -jar DiskImageExplorer.jar info image
+java -jar DiskImageExplorer.jar diagnostic image
+java -jar DiskImageExplorer.jar monter image [partition]
 java -jar DiskImageExplorer.jar ls image partition [chemin]
 java -jar DiskImageExplorer.jar cat image partition chemin
 java -jar DiskImageExplorer.jar liste image partition [fichier.csv]
@@ -698,12 +829,12 @@ Agrandir un disque virtuel (nouvelle image, l'original n'est pas modifié) :
 java -jar DiskImageExplorer.jar agrandir image nouvelle_image --taille 40G [--agrandir-partition]
      [--format vmdk|vhd|vdi|img]
 
-Volume chiffré (BitLocker, APFS) : ajouter à la commande --demander-mot-de-passe (la
-saisie est demandée au clavier, sans s'afficher), --mot-de-passe MOTDEPASSE (plus
+Volume chiffré (BitLocker, LUKS, APFS) : ajouter à la commande --demander-mot-de-passe
+(la saisie est demandée au clavier, sans s'afficher), --mot-de-passe MOTDEPASSE (plus
 simple dans un script, mais visible dans l'historique des commandes) ou, pour
-BitLocker, --cle-bek fichier.BEK. La clé de récupération BitLocker se donne comme un
-mot de passe. La commande image s'arrête si le mot de passe donné est refusé,
-plutôt que d'écrire une image encore chiffrée.
+BitLocker et LUKS, --fichier-cle fichier (--cle-bek est le même). La clé de
+récupération BitLocker se donne comme un mot de passe. La commande image s'arrête si
+le mot de passe donné est refusé, plutôt que d'écrire une image encore chiffrée.
 
 Modification (partitions FAT et ext) :
 java -jar DiskImageExplorer.jar ajouter image partition dossier fichier... [--remplacer]
@@ -712,9 +843,11 @@ java -jar DiskImageExplorer.jar supprimer image partition chemin
 java -jar DiskImageExplorer.jar renommer image partition chemin nouveau_nom
 java -jar DiskImageExplorer.jar enregistrer-sous image nouvelle_image.vmdk
 
-« recuperer » copie les fichiers effacés retrouvés dans le dossier, un sous-dossier
-par type : zones libres de tout le disque par défaut, espace libre d'une seule
-partition si elle est nommée, tout le disque avec --tout.
+« recuperer » copie les fichiers effacés retrouvés dans le dossier : d'abord ceux qui
+reviennent avec leur nom, dans un sous-dossier par partition et leur arborescence,
+puis les autres, dans un sous-dossier par type : zones libres de tout le disque par
+défaut, espace libre d'une seule partition si elle est nommée, tout le disque avec
+--tout.
 
 « partitions » affiche les partitions connues puis cherche les partitions perdues
 (recherche rapide, ou approfondie avec --approfondi). Pour s'en servir dans une
@@ -737,11 +870,11 @@ l'image d'origine n'est pas modifiée. Sans --remplacer, un élément déjà pr�
 n'est pas remplacé.
 
 La partition se désigne par son nom (boot, root, u pour SCO, p1, p2... pour les autres
-partitions, volume pour une image sans table de partitions), son numéro de division SCO
-ou l'étiquette du volume. La commande info donne la liste des noms. Les volumes d'un
-conteneur APFS s'appellent p2, p2_1, p2_2... ; les partitions d'une étiquette BSD
-p1a, p1b... ; les volumes LVM s'appellent groupe-volume. Les partitions p1 à p4 sont les partitions principales, p5 et
-suivantes les partitions logiques.
+partitions, volume pour une image sans table de partitions), son numéro de division
+SCO ou l'étiquette du volume. La commande info donne la liste des noms. Les volumes
+d'un conteneur APFS s'appellent p2, p2_1, p2_2... ; les partitions d'une étiquette BSD
+p1a, p1b... ; les volumes LVM s'appellent groupe-volume. Les partitions p1 à p4 sont
+les partitions principales, p5 et suivantes les partitions logiques.
 
 Exemples :
 java -jar DiskImageExplorer.jar info disque.vmdk
@@ -772,28 +905,46 @@ Limites connues
   fichiers (une image brute de plus de 4 Go ne tient pas sur une destination en
   FAT32), pas d'écriture d'une image vers un disque. Les formats VHD et VDI écrits
   ont été vérifiés avec QEMU, pas avec Hyper-V ni VirtualBox.
-- Partitions perdues : la recherche a été essayée sur des images dont la table et les débuts de partition
-  avaient été effacés exprès, pas sur des disques tombés en panne.
+- Partitions perdues : la recherche a été essayée sur des images dont la table et les
+  débuts de partition avaient été effacés exprès, pas sur des disques tombés en panne.
 - Disques de l'ordinateur : la liste et les droits d'administrateur utilisent
   diskutil et osascript (macOS), PowerShell (Windows), lsblk et pkexec (Linux).
 - VMFS : un datastore réparti sur plusieurs disques (extents) n'est pas lu ; les
   fichiers RDM (accès direct à un disque) sont listés mais n'ont pas de contenu.
-- Images chiffrées (DMG, VMDK, QCOW2, VHDX) et LUKS : non lus. Les volumes APFS
+- Images chiffrées (DMG, VMDK, QCOW2, VHDX) : non lues. Les volumes APFS
   chiffrés se lisent avec leur mot de passe, sauf ceux d'un Mac à puce T2 ou Apple
   Silicon et ceux d'iPhone ; ils ont été essayés sur deux petits volumes d'essai
   (un chiffré d'origine, un converti depuis l'ancien FileVault), pas sur un disque
   de plusieurs gigaoctets.
+- Montage : le serveur a été essayé avec le client NFS du noyau Linux et avec des clients
+  WebDAV (rclone, cadaver), sur 15 000 fichiers comparés aux originaux. Il n'a pas encore
+  été essayé sur un vrai Mac ni sur un vrai Windows.
 - BitLocker : essayé sur les quatorze volumes d'essai du lecteur dissect (Vista,
   Windows 7, Windows 10) et sur des volumes NTFS fabriqués avec leurs clés, pas sur
   le disque d'un PC réel ni sur une clé « BitLocker To Go ». Un volume déverrouillé est en
   lecture seule. Les protections par carte à puce ou par certificat ne sont pas
   prises en charge. Les instantanés APFS et VHDX ne sont pas lus (le volume est lu
   dans son état courant).
+- LUKS : essayé sur des volumes créés par cryptsetup et QEMU, pas sur le disque d'un PC
+  réel. Un volume dont le chiffrement était en cours de changement (reencrypt) ou avec
+  contrôle d'intégrité (dm-integrity) n'est pas lu.
 - Btrfs et LVM répartis sur plusieurs disques, RAID autre que le miroir, disques
-  dynamiques Windows (LDM), tables PC-98 : non pris en charge.
+  dynamiques Windows (LDM), tables PC-98 : non pris en charge. Un volume LVM avec cache
+  est lu sans son cache.
+- F2FS, JFS, ReiserFS, Minix, Amiga et LVM (miroir, bandes, volumes légers) ont été
+  essayés sur des volumes remplis par le noyau Linux 6.8, pas sur des disques anciens.
+  ReiserFS 3.5 n'a pas pu être essayé. Un système non démonté proprement est lu dans
+  son dernier état enregistré, sans rejouer son journal.
+- Fichiers effacés avec leur nom : essayé sur des volumes écrits par Linux (ntfs-3g et le
+  noyau), pas par Windows. ext, HFS+, APFS et les autres systèmes ne gardent pas de quoi
+  retrouver les noms : la recherche par contenu reste possible.
+- VHDX dont le journal n'a pas été rejoué (arrêt brutal de Hyper-V) : lu tel quel,
+  avec une mention dans la fiche du disque.
 - Le système de fichiers DTFS (compressé) de SCO n'est pas pris en charge.
-- NTFS : les fichiers chiffrés par Windows (EFS) sont illisibles et les flux de données
-  nommés ne sont pas extraits. Les liens vers un chemin absolu (C:\...) ne sont pas suivis.
+- NTFS : les fichiers chiffrés par Windows (EFS) sont illisibles et les flux de
+  données nommés ne sont pas extraits. Un fichier OneDrive resté en ligne ou un
+  fichier dédupliqué par Windows Server est signalé en erreur, car son contenu n'est
+  pas dans le fichier. Les liens vers un chemin absolu (C:\...) ne sont pas suivis.
 - Images de CD : les formats MDF/MDS (Alcohol) et CCD (CloneCD) ne sont lus que pour leur
   première piste de données. Un DVD qui contient à la fois UDF et ISO 9660 est lu en UDF.
 - UDF 2.50 (Blu-ray, avec partition de métadonnées) n'a pu être essayé que sur un disque

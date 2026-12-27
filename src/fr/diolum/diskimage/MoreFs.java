@@ -12,6 +12,11 @@ final class MoreFs {
         if (fs == null) fs = SquashFs.probe(img, start, bytes);
         if (fs == null) fs = RomFs.probe(img, start, bytes);
         if (fs == null) fs = VmfsFs.probe(img, start, bytes);
+        if (fs == null) fs = JfsFs.probe(img, start, bytes);
+        if (fs == null) fs = ReiserFs.probe(img, start, bytes);
+        if (fs == null) fs = F2fs.probe(img, start, bytes);
+        if (fs == null) fs = AmigaFs.probe(img, start, bytes);
+        if (fs == null) fs = MinixFs.probe(img, start, bytes);
         return fs;
     }
 }

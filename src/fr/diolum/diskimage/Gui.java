@@ -97,7 +97,11 @@ public final class Gui extends JFrame {
     private final JTree tree = new JTree(treeModel);
     private final Rows rows = new Rows();
     private final JTable table = new JTable(rows);
-    private Action backAct, forwardAct, upAct, quickLookAct, recoverAct, partitionsAct, imageAct, unlockAct, repairAct, growAct;
+    private Action backAct, forwardAct, upAct, quickLookAct, recoverAct, partitionsAct, imageAct, unlockAct, repairAct, growAct, diagnosticAct, mountAct;
+    /** The open disk as the Finder or the Explorer sees it, null when it is not mounted. */
+    private transient Mount mounted;
+    /** The points of the last diagnostic of the open disk, null while there is none. */
+    private List<Diagnostic.Point> report;
     /** The right-click menu on the file list. */
     JPopupMenu contextMenu;
     /** Encrypted volumes whose password was already asked automatically: it is not asked again on every click. */
@@ -265,6 +269,10 @@ public final class Gui extends JFrame {
 
     void devices() { chooseDevice(); }
 
+    void mountAll() { mount(MountTree.mountable(disk)); }
+
+    void showMountMenu() { mountMenu(null); }
+
     void recoverAll() {
         java.util.Set<String> f = new java.util.HashSet<String>();
         for (String[] x : Carver.FAMILIES) f.add(x[0]);
@@ -317,6 +325,11 @@ public final class Gui extends JFrame {
         recoverAct.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_R,
                 Toolkit.getDefaultToolkit().getMenuShortcutKeyMask() | java.awt.event.InputEvent.SHIFT_DOWN_MASK));
         recoverAct.putValue(Action.SHORT_DESCRIPTION, Lang.t("Rechercher les fichiers effacés dans les zones libres du disque"));
+        diagnosticAct = new AbstractAction(Lang.t("Diagnostic du disque...")) {
+            private static final long serialVersionUID = 1L;
+
+            @Override public void actionPerformed(ActionEvent e) { diagnosticDialog(); }
+        };
         partitionsAct = new AbstractAction(Lang.t("Rechercher des partitions perdues...")) {
             private static final long serialVersionUID = 1L;
 
@@ -342,13 +355,18 @@ public final class Gui extends JFrame {
 
             @Override public void actionPerformed(ActionEvent e) { unlockChoose(); }
         };
-        final Action recoverMenu = new AbstractAction(Lang.t("Récupérer des fichiers effacés ou des partitions perdues")) {
+        mountAct = new AbstractAction(Lang.t("Monter en lecture seule...")) {
+            private static final long serialVersionUID = 1L;
+
+            @Override public void actionPerformed(ActionEvent e) { mountMenu(e.getSource() instanceof JButton ? (Component) e.getSource() : null); }
+        };
+        final Action recoverMenu = new AbstractAction(Lang.t("Diagnostic, fichiers effacés, partitions perdues, réparation")) {
             private static final long serialVersionUID = 1L;
 
             @Override public void actionPerformed(ActionEvent e) {
                 JPopupMenu m = new JPopupMenu();
                 // No shortcut here: two-modifier ones would be written badly, and the File menu provides them.
-                for (Action act : new Action[] { recoverAct, partitionsAct, repairAct }) m.add(new JMenuItem(act)).setAccelerator(null);
+                for (Action act : new Action[] { diagnosticAct, recoverAct, partitionsAct, repairAct }) m.add(new JMenuItem(act)).setAccelerator(null);
                 Widgets.stylePopup(m);
                 Component c = e.getSource() instanceof Component ? (Component) e.getSource() : Gui.this;
                 m.show(c, 0, c.getHeight());
@@ -444,7 +462,9 @@ public final class Gui extends JFrame {
         file.add(extractAll);
         file.add(imageAct);
         file.add(growAct);
+        file.add(mountAct);
         file.addSeparator();
+        file.add(diagnosticAct);
         file.add(recoverAct);
         file.add(partitionsAct);
         file.add(repairAct);
@@ -526,6 +546,7 @@ public final class Gui extends JFrame {
         left.add(Widgets.tool(extract, "extract", Lang.t("Extraire")));
         left.add(Widgets.tool(extractAll, "extractall", Lang.t("Tout extraire")));
         left.add(Widgets.tool(imageAct, "makeimage", Lang.t("Créer image")));
+        left.add(Widgets.tool(mountAct, "mount", Lang.t("Monter")));
         left.add(Widgets.tool(recoverMenu, "recover", Lang.t("Récupérer")));
         editTools.setOpaque(false);
         editTools.add(Widgets.spacer(10));
@@ -938,7 +959,8 @@ public final class Gui extends JFrame {
             "img", "ima", "image", "raw", "bin", "dd", "dsk", "dump", "dmp", "mbr", "vfd", "flp", "hds", "hdd", "vmdk", "vdi", "vhd",
             "vhdx", "avhd", "avhdx", "qcow", "qcow2", "ova", "dmg", "sparseimage", "sparsebundle", "cdr", "toast", "iso", "nrg", "cue",
             "mdf", "ccd", "e01", "s01", "001", "rom", "squashfs", "sqsh", "sfs", "cramfs", "ext2", "ext3", "ext4", "fat", "hfs",
-            "hfsx", "ufs", "xfs", "btrfs", "apfs", "udf", "vmfs"));
+            "hfsx", "ufs", "xfs", "btrfs", "apfs", "udf", "vmfs", "f2fs", "jfs", "minix", "erofs", "adf", "hdf", "qed", "asif", "simg",
+            "luks", "gz", "xz", "bz2", "zst", "zip"));
 
     static boolean isImageName(String name) {
         int dot = name.lastIndexOf('.');
@@ -980,6 +1002,7 @@ public final class Gui extends JFrame {
     }
 
     private void closeDisk() {
+        unmount();
         try {
             if (disk != null) disk.close();
         } catch (IOException e) {
@@ -987,6 +1010,191 @@ public final class Gui extends JFrame {
         }
         disk = null;
         askedUnlock.clear();
+    }
+
+    // ---------------------------------------------------------------- mounting
+
+    /** The name of the program that shows the files of the computer. */
+    private static String explorer() { return PhysicalDisks.MAC ? Lang.t("le Finder") : Lang.t("l'Explorateur"); }
+
+    /** What to mount (the whole disk or one partition); once it is done, how to see it and how to let it go. */
+    private void mountMenu(Component under) {
+        final Disk dk = disk;
+        if (dk == null) {
+            JOptionPane.showMessageDialog(this, Lang.t("Ouvrez d'abord une image ou un disque."), Lang.t("Monter en lecture seule"), JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        if (mounted == null && editing()) {
+            JOptionPane.showMessageDialog(this, Lang.t("Désactivez d'abord la modification : le disque est monté en lecture seule."),
+                    Lang.t("Monter en lecture seule"), JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        JPopupMenu m = new JPopupMenu();
+        if (mounted != null) {
+            if (PhysicalDisks.MAC || PhysicalDisks.WINDOWS)
+                m.add(new JMenuItem(new AbstractAction(Lang.t("Ouvrir dans ") + explorer()) {
+                    private static final long serialVersionUID = 1L;
+
+                    @Override public void actionPerformed(ActionEvent e) { showMounted(); }
+                }));
+            else
+                m.add(new JMenuItem(new AbstractAction(Lang.t("Afficher l'adresse")) {
+                    private static final long serialVersionUID = 1L;
+
+                    @Override public void actionPerformed(ActionEvent e) { showAddress(); }
+                }));
+            m.add(new JMenuItem(new AbstractAction(Lang.t("Démonter « ") + mounted.name + Lang.t(" »")) {
+                private static final long serialVersionUID = 1L;
+
+                @Override public void actionPerformed(ActionEvent e) {
+                    unmount();
+                    status.setText(Lang.t("Disque démonté."));
+                }
+            }));
+        } else {
+            final List<Volume> all = MountTree.mountable(dk);
+            if (all.isEmpty()) {
+                JOptionPane.showMessageDialog(this, Lang.t("Aucune partition lisible à monter. Un volume chiffré doit d'abord être déverrouillé."),
+                        Lang.t("Monter en lecture seule"), JOptionPane.INFORMATION_MESSAGE);
+                return;
+            }
+            if (all.size() == 1) {
+                mount(all);
+                return;
+            }
+            m.add(new JMenuItem(new AbstractAction(Lang.t("Tout le disque (un dossier par partition)")) {
+                private static final long serialVersionUID = 1L;
+
+                @Override public void actionPerformed(ActionEvent e) { mount(all); }
+            }));
+            m.addSeparator();
+            for (final Volume v : all)
+                m.add(new JMenuItem(new AbstractAction(Lang.t("Seulement ") + v.name + (v.where().isEmpty() ? "" : " " + v.where()) + " (" + v.kind + ")") {
+                    private static final long serialVersionUID = 1L;
+
+                    @Override public void actionPerformed(ActionEvent e) { mount(java.util.Collections.singletonList(v)); }
+                }));
+        }
+        Widgets.stylePopup(m);
+        if (under != null) m.show(under, 0, under.getHeight());
+        else m.show(getRootPane(), 20, 20);
+    }
+
+    private void mount(final List<Volume> volumes) {
+        final Disk dk = disk;
+        final Mount[] done = new Mount[1];
+        final boolean[] service = new boolean[1];
+        runTask(Lang.t("Montage du disque"), 0, new Task() {
+            @Override public String run(Extractor.Monitor m) throws IOException {
+                try {
+                    done[0] = new Mount(dk, volumes, new Runnable() {
+                        @Override public void run() {
+                            SwingUtilities.invokeLater(new Runnable() {
+                                @Override public void run() { ejected(done[0]); }
+                            });
+                        }
+                    });
+                } catch (Mount.NeedService e) {
+                    service[0] = true;
+                    return e.getMessage();
+                }
+                return Lang.t("Disque monté en lecture seule : ") + done[0].place();
+            }
+        }, new java.util.concurrent.Callable<Void>() {
+            @Override public Void call() {
+                if (service[0]) {
+                    if (prepareWindows(Lang.t("Windows a besoin de son service WebClient pour monter le disque, et ce service est arrêté."),
+                            Lang.t("Démarrer le service (administrateur)"))) mount(volumes);
+                    return null;
+                }
+                if (done[0] == null) return null;
+                if (disk != dk) {
+                    done[0].close();
+                    return null;
+                }
+                mounted = done[0];
+                updateEditState();
+                if (PhysicalDisks.MAC || PhysicalDisks.WINDOWS) showMounted();
+                else showAddress();
+                if (PhysicalDisks.WINDOWS) tellLimit(volumes);
+                return null;
+            }
+        });
+    }
+
+    private void unmount() {
+        if (mounted == null) return;
+        Mount m = mounted;
+        mounted = null;
+        setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        try {
+            m.close();
+        } finally {
+            setCursor(Cursor.getDefaultCursor());
+        }
+        updateEditState();
+    }
+
+    /** The disk was ejected from the Finder. */
+    private void ejected(Mount m) {
+        if (m == null || mounted != m) return;
+        mounted = null;
+        updateEditState();
+        status.setText(Lang.t("Disque démonté."));
+    }
+
+    private void showMounted() {
+        try {
+            mounted.show();
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(this, e.getMessage(), Lang.t("Monter en lecture seule"), JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /** Under Linux the file manager mounts the disk itself, from its address. */
+    private void showAddress() {
+        JTextField address = new JTextField(mounted.place(), 44);
+        address.setEditable(false);
+        address.selectAll();
+        Object[] choices = { Lang.t("Copier l'adresse"), Lang.t("Fermer") };
+        int c = JOptionPane.showOptionDialog(this, new Object[] { Lang.t("Le disque est prêt. Pour le voir comme un disque monté, donnez cette adresse au\ngestionnaire de fichiers (« Se connecter à un serveur » ou barre d'adresse) :"), address },
+                Lang.t("Monter en lecture seule"), JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, choices, choices[0]);
+        if (c == 0) Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(mounted.place()), null);
+    }
+
+    /** Said once: Windows refuses the large files of such a disk, unless its limit is raised. */
+    private boolean limitTold;
+
+    private void tellLimit(List<Volume> volumes) {
+        long limit = Mount.windowsLimit();
+        if (limitTold || limit >= Mount.WINDOWS_MOST) return;
+        limitTold = true;
+        if (prepareWindows(Lang.t("Le disque est monté. Windows y refuse les fichiers de plus de ") + Bin.size(limit)
+                + Lang.t(" tant que son réglage n'est pas changé\n(4 Go au plus ; pour un fichier plus gros, utiliser Extraire)."),
+                Lang.t("Lever la limite (administrateur)"))) {
+            unmount();
+            mount(volumes);
+        }
+    }
+
+    /** Asks before changing the settings of Windows; returns true once they are changed. */
+    private boolean prepareWindows(String why, String action) {
+        Object[] choices = { action, Lang.t("Plus tard") };
+        int c = JOptionPane.showOptionDialog(this, why + "\n\n" + Lang.t("Ce bouton démarre le service WebClient et porte à 4 Go la taille des fichiers qu'il accepte.\nLe réglage reste en place ensuite, pour tous les disques réseau de ce type."),
+                Lang.t("Monter en lecture seule"), JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, choices, choices[1]);
+        if (c != 0) return false;
+        setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        boolean ok = false;
+        try {
+            ok = Mount.prepareWindows();
+        } catch (IOException e) {
+            // told below
+        } finally {
+            setCursor(Cursor.getDefaultCursor());
+        }
+        if (!ok) JOptionPane.showMessageDialog(this, Lang.t("Windows n'a pas pu être réglé (autorisation refusée, ou service désactivé par l'administrateur)."),
+                Lang.t("Monter en lecture seule"), JOptionPane.WARNING_MESSAGE);
+        return ok;
     }
 
     // ---------------------------------------------------------------- deleted files
@@ -1007,8 +1215,9 @@ public final class Gui extends JFrame {
         JPanel p = new JPanel();
         p.setLayout(new javax.swing.BoxLayout(p, javax.swing.BoxLayout.Y_AXIS));
         JLabel intro = new JLabel(Lang.t("<html><div style='width:430px'>Les fichiers effacés restent souvent sur le disque tant que leur place ")
-                + Lang.t("n'a pas été réutilisée. La recherche parcourt les zones libres et reconnaît les fichiers à leur contenu. Les noms ")
-                + Lang.t("d'origine sont perdus : les fichiers retrouvés sont rangés par type. Le disque n'est pas modifié.</div></html>"));
+                + Lang.t("n'a pas été réutilisée. Sur NTFS, FAT et exFAT, ceux dont la description existe encore reviennent avec leur nom et ")
+                + Lang.t("leur dossier. Les autres sont reconnus à leur contenu dans les zones libres et rangés par type, sans leur nom. ")
+                + Lang.t("Le disque n'est pas modifié.</div></html>"));
         p.add(intro);
         p.add(javax.swing.Box.createVerticalStrut(10));
         p.add(Widgets.caption(Lang.t("ZONE À PARCOURIR")));
@@ -1070,6 +1279,7 @@ public final class Gui extends JFrame {
         final Disk dk = disk;
         final long t0 = System.currentTimeMillis();
         final Carver cv = new Carver(families);
+        final List<Object[]> named = new ArrayList<Object[]>();
         new SwingWorker<Carver, Object[]>() {
             private String scope = "";
 
@@ -1086,6 +1296,12 @@ public final class Gui extends JFrame {
                 } else {
                     zones = Carver.freeZones(dk, notes);
                     scope = Lang.t("zones libres du disque");
+                }
+                // First, in seconds, the files that are still described, with their names.
+                for (Volume v : new ArrayList<Volume>(dk.volumes)) {
+                    if (cancel[0] || !Deleted.supported(v) || (mode == 1 && v != sel)) continue;
+                    List<Deleted.Item> l = Deleted.search(v.fs, null);
+                    if (!l.isEmpty()) named.add(new Object[] { v, l });
                 }
                 long total = 0;
                 for (Carver.Zone z : zones) total += z.length;
@@ -1117,8 +1333,22 @@ public final class Gui extends JFrame {
                     get();
                     if (disk != dk) return;
                     List<Carver.Found> res = cv.results();
+                    int withName = 0;
                     for (java.util.Iterator<Volume> it = dk.volumes.iterator(); it.hasNext();)
                         if (it.next().fs instanceof CarvedFs) it.remove();
+                    for (Object[] n : named) {
+                        Volume from = (Volume) n[0];
+                        @SuppressWarnings("unchecked") List<Deleted.Item> l = (List<Deleted.Item>) n[1];
+                        res = Deleted.unnamed(res, l, from.fs.freeImage());
+                        withName += l.size();
+                        dk.volumes.add(deletedVolume(from, l));
+                    }
+                    if (res.isEmpty() && withName > 0) {
+                        showDisk();
+                        go("effaces_" + ((Volume) named.get(0)[0]).name + ":/");
+                        status.setText(withName + Lang.t(" fichiers effacés retrouvés avec leur nom."));
+                        return;
+                    }
                     if (res.isEmpty()) {
                         JOptionPane.showMessageDialog(Gui.this, Lang.t("Aucun fichier retrouvé dans ") + scope + ".", Lang.t("Fichiers effacés"),
                                 JOptionPane.INFORMATION_MESSAGE);
@@ -1130,8 +1360,9 @@ public final class Gui extends JFrame {
                     v.label = Lang.t("Fichiers retrouvés");
                     dk.volumes.add(v);
                     showDisk();
-                    go("retrouves:/");
-                    status.setText(res.size() + Lang.t(" fichiers retrouvés dans ") + scope + Lang.t(". Ils peuvent être prévisualisés, glissés ou extraits."));
+                    go(withName > 0 ? "effaces_" + ((Volume) named.get(0)[0]).name + ":/" : "retrouves:/");
+                    status.setText((withName > 0 ? withName + Lang.t(" fichiers effacés retrouvés avec leur nom, ") : "") + res.size() + Lang.t(" fichiers retrouvés dans ") + scope + Lang.t(". Ils peuvent être prévisualisés, glissés ou extraits.")
+                            + (cv.unreadable > 0 ? " " + cv.unreadable + Lang.t(" zones illisibles ignorées") + "." : ""));
                 } catch (Exception e) {
                     Throwable t = e.getCause() != null ? e.getCause() : e;
                     JOptionPane.showMessageDialog(Gui.this, Lang.t("Recherche impossible : ") + t.getMessage(), Lang.t("Fichiers effacés"), JOptionPane.ERROR_MESSAGE);
@@ -1152,7 +1383,7 @@ public final class Gui extends JFrame {
         for (Volume v : disk.volumes) if (Disk.locked(v)) locked.add(v);
         if (locked.isEmpty()) {
             JOptionPane.showMessageDialog(this, Lang.t("Ce disque ne contient pas de volume chiffré à déverrouiller.\nLes volumes BitLocker et APFS ")
-                    + Lang.t("chiffrés se déverrouillent ici ; LUKS n'est pas pris en charge."), Lang.t("Volume chiffré"), JOptionPane.INFORMATION_MESSAGE);
+                    + Lang.t("chiffrés se déverrouillent ici, ainsi que les volumes LUKS de Linux."), Lang.t("Volume chiffré"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         Volume v = current != null && Disk.locked(current.vol) ? current.vol : locked.get(0);
@@ -1201,7 +1432,9 @@ public final class Gui extends JFrame {
                     + "</font></div></html>"));
         }
         for (Component c : p.getComponents()) if (c instanceof JComponent) ((JComponent) c).setAlignmentX(0f);
-        Object[] options = keyFile ? new Object[] { Lang.t("Déverrouiller"), Lang.t("Fichier de clé .BEK..."), Lang.t("Annuler") } : new Object[] { Lang.t("Déverrouiller"), Lang.t("Annuler") };
+        final boolean bek = keyFile && v.fs instanceof Bitlocker.Locked;
+        final String fromFile = bek ? Lang.t("Fichier de clé .BEK...") : Lang.t("Fichier de clé...");
+        Object[] options = keyFile ? new Object[] { Lang.t("Déverrouiller"), fromFile, Lang.t("Annuler") } : new Object[] { Lang.t("Déverrouiller"), Lang.t("Annuler") };
         final JOptionPane pane = new JOptionPane(p, JOptionPane.PLAIN_MESSAGE, JOptionPane.DEFAULT_OPTION, Icons.get("drive-locked", 48), options,
                 Lang.t("Déverrouiller"));
         JDialog d = pane.createDialog(this, title);
@@ -1216,14 +1449,14 @@ public final class Gui extends JFrame {
         char[] pw = field.getPassword();
         field.setText("");
         Object choice = pane.getValue();
-        if (disk == null || !Disk.locked(v) || !(Lang.t("Déverrouiller").equals(choice) || Lang.t("Fichier de clé .BEK...").equals(choice))) {
+        if (disk == null || !Disk.locked(v) || !(Lang.t("Déverrouiller").equals(choice) || fromFile.equals(choice))) {
             java.util.Arrays.fill(pw, '\0');
             return;
         }
-        if (Lang.t("Fichier de clé .BEK...").equals(choice)) {
+        if (fromFile.equals(choice)) {
             java.util.Arrays.fill(pw, '\0');
             JFileChooser fc = new JFileChooser(lastDir);
-            fc.setDialogTitle(Lang.t("Fichier de clé BitLocker (.BEK)"));
+            fc.setDialogTitle(bek ? Lang.t("Fichier de clé BitLocker (.BEK)") : Lang.t("Fichier de clé LUKS"));
             fc.setFileHidingEnabled(false);
             if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
             runUnlock(v, null, fc.getSelectedFile());
@@ -1235,28 +1468,26 @@ public final class Gui extends JFrame {
     /** Unlocks in the background (computing the key takes a second or two), then shows the volume. */
     private void runUnlock(final Volume v, final char[] pw, final File keyFile) {
         final Disk dk = disk;
-        final boolean[] ok = new boolean[1];
+        final Volume[] opened = new Volume[1];
         runTask(Lang.t("Déverrouillage de ") + v.name, 0, new Task() {
             @Override public String run(Extractor.Monitor m) throws IOException {
                 try {
-                    if (keyFile != null) dk.unlock(v, keyFile);
-                    else dk.unlock(v, pw);
+                    opened[0] = keyFile != null ? dk.unlock(v, keyFile) : dk.unlock(v, pw);
                 } finally {
                     if (pw != null) java.util.Arrays.fill(pw, '\0');
                 }
-                ok[0] = true;
-                return "Volume " + v.name + Lang.t(" déverrouillé (") + v.kind + Lang.t("). Le disque n'a pas été modifié.");
+                return "Volume " + v.name + Lang.t(" déverrouillé (") + opened[0].kind + Lang.t("). Le disque n'a pas été modifié.");
             }
         }, new java.util.concurrent.Callable<Void>() {
             @Override public Void call() {
                 if (disk != dk) return null;
-                if (!ok[0]) {
+                if (opened[0] == null) {
                     if (Disk.locked(v)) unlockDialog(v);
                     return null;
                 }
                 String msg = status.getText();
                 showDisk();
-                go(v.name + (v.readable() ? ":/" : ""));
+                go(opened[0].name + (opened[0].readable() ? ":/" : ""));
                 status.setText(msg);
                 return null;
             }
@@ -1334,7 +1565,7 @@ public final class Gui extends JFrame {
         final Disk dk = disk;
         final long t0 = System.currentTimeMillis();
         new SwingWorker<List<PartitionFinder.Hit>, long[]>() {
-            @Override protected List<PartitionFinder.Hit> doInBackground() {
+            @Override protected List<PartitionFinder.Hit> doInBackground() throws IOException {
                 return PartitionFinder.search(dk, deep, new PartitionFinder.Monitor() {
                     private long last;
 
@@ -2064,7 +2295,16 @@ public final class Gui extends JFrame {
         status.setText(Lang.t("Ouverture de ") + f.getName() + "...");
         setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         new SwingWorker<Disk, Void>() {
-            @Override protected Disk doInBackground() throws Exception { return new Disk(f); }
+            @Override protected Disk doInBackground() throws Exception {
+                Unpacking u = new Unpacking();
+                Unpack.progress = u;
+                try {
+                    return new Disk(f);
+                } finally {
+                    Unpack.progress = null;
+                    u.close();
+                }
+            }
 
             @Override protected void done() {
                 setCursor(Cursor.getDefaultCursor());
@@ -2076,13 +2316,19 @@ public final class Gui extends JFrame {
                     backStack.clear();
                     forwardStack.clear();
                     editNoticeShown = false;
+                    report = null;
                     showDisk();
+                    examine(d);
                     if (pendingLocation != null) go(pendingLocation);
                     pendingLocation = null;
                     updateEditState();
                 } catch (Exception e) {
                     Throwable c = e.getCause() != null ? e.getCause() : e;
                     status.setText(" ");
+                    if (c instanceof Extractor.Cancelled) {
+                        status.setText(Lang.t("Ouverture interrompue."));
+                        return;
+                    }
                     if (c instanceof PhysicalDisks.NeedAdmin) {
                         askAdmin(f.getPath(), c.getMessage());
                         return;
@@ -2092,6 +2338,248 @@ public final class Gui extends JFrame {
                 }
             }
         }.execute();
+    }
+
+    /** The window shown while a compressed image is being unpacked, if that takes more than a moment. */
+    private final class Unpacking implements Unpack.Progress {
+        private final long start = System.currentTimeMillis();
+        private volatile boolean cancel, closed;
+        private JDialog window;
+        private JProgressBar bar;
+        private JLabel what;
+
+        @Override public boolean cancelled() { return cancel; }
+
+        @Override public void unpacking(final String name, final int thousandths, final long bytes) {
+            if (System.currentTimeMillis() - start < 700) return;
+            SwingUtilities.invokeLater(new Runnable() {
+                @Override public void run() {
+                    if (closed) return;
+                    if (window == null) build(name);
+                    bar.setValue(thousandths);
+                    what.setText(Bin.size(bytes) + Lang.t(" décompressés"));
+                }
+            });
+        }
+
+        private void build(String name) {
+            window = new JDialog(Gui.this, Lang.t("Décompression de ") + name, false);
+            bar = new JProgressBar(0, 1000);
+            what = new JLabel(" ");
+            final JButton stop = new JButton(Lang.t("Arrêter"));
+            stop.addActionListener(new ActionListener() {
+                @Override public void actionPerformed(ActionEvent e) {
+                    cancel = true;
+                    stop.setEnabled(false);
+                }
+            });
+            JPanel c = new JPanel(new BorderLayout(0, 8)), b = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+            c.setBorder(BorderFactory.createEmptyBorder(14, 16, 12, 16));
+            c.add(what, BorderLayout.NORTH);
+            c.add(bar, BorderLayout.CENTER);
+            b.add(stop);
+            c.add(b, BorderLayout.SOUTH);
+            c.setPreferredSize(new Dimension(440, c.getPreferredSize().height));
+            window.setContentPane(c);
+            window.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
+            window.pack();
+            window.setLocationRelativeTo(Gui.this);
+            window.setVisible(true);
+        }
+
+        void close() {
+            closed = true;
+            SwingUtilities.invokeLater(new Runnable() {
+                @Override public void run() { if (window != null) window.dispose(); }
+            });
+        }
+    }
+
+    // ---------------------------------------------------------------- diagnostic
+
+    /**
+     * Examines an image that was just opened, without making anyone wait. The result goes to the summary of the disk; the
+     * report opens by itself only when no file can be reached. A real disk is examined on request only.
+     */
+    private void examine(final Disk d) {
+        if (d.isDevice() && !Diagnostic.nothingReadable(d)) return;
+        final Extractor.Monitor m = new Extractor.Monitor() {
+            @Override public void progress(long files, long bytes, String current) { }
+
+            @Override public boolean cancelled() { return disk != d; }
+
+            @Override public void message(String text) { }
+        };
+        new SwingWorker<List<Diagnostic.Point>, Void>() {
+            @Override protected List<Diagnostic.Point> doInBackground() throws Exception { return Diagnostic.run(d, m); }
+
+            @Override protected void done() {
+                if (disk != d) return;
+                try {
+                    report = get();
+                } catch (Exception e) {
+                    return;
+                }
+                int problems = 0;
+                for (Diagnostic.Point p : report) if (p.level == 2) problems++;
+                if (current != null && current.vol == null) viewer.showInfo(diskSummary());
+                if (Diagnostic.nothingReadable(d) && isShowing() && !quiet) showReport(report);
+                else if (problems > 0) status.setText(problems + (problems > 1 ? Lang.t(" problèmes trouvés sur ce disque") : Lang.t(" problème trouvé sur ce disque"))
+                        + Lang.t(" : voir Fichier, Diagnostic du disque"));
+            }
+        }.execute();
+    }
+
+    /** For the tests: no window opens by itself. */
+    boolean quiet;
+
+    private void diagnosticDialog() {
+        if (disk == null) {
+            JOptionPane.showMessageDialog(this, Lang.t("Ouvrez d'abord une image ou un disque."), Lang.t("Diagnostic"), JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        final Disk dk = disk;
+        final List<List<Diagnostic.Point>> done = new ArrayList<List<Diagnostic.Point>>();
+        runTask(Lang.t("Diagnostic du disque"), 0, new Task() {
+            @Override public String run(Extractor.Monitor m) throws IOException {
+                done.add(Diagnostic.run(dk, m));
+                return Lang.t("Diagnostic terminé.");
+            }
+        }, new java.util.concurrent.Callable<Void>() {
+            @Override public Void call() {
+                if (disk != dk || done.isEmpty()) return null;
+                report = done.get(0);
+                if (current != null && current.vol == null) viewer.showInfo(diskSummary());
+                showReport(report);
+                return null;
+            }
+        });
+    }
+
+    /** A colored dot: green for information, orange for a point to know, red for a problem. */
+    private static Icon dot(final int level) {
+        return new Icon() {
+            @Override public int getIconWidth() { return 14; }
+
+            @Override public int getIconHeight() { return 14; }
+
+            @Override public void paintIcon(Component c, java.awt.Graphics g, int x, int y) {
+                java.awt.Graphics2D q = (java.awt.Graphics2D) g.create();
+                q.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                q.setColor(level == 0 ? new java.awt.Color(52, 168, 83) : level == 1 ? new java.awt.Color(240, 150, 20) : new java.awt.Color(217, 48, 37));
+                q.fillOval(x + 1, y + 1, 11, 11);
+                q.dispose();
+            }
+        };
+    }
+
+    void showReport(final List<Diagnostic.Point> points) {
+        final JDialog d = new JDialog(this, Lang.t("Diagnostic de ") + disk.displayName(), false);
+        JPanel list = new JPanel(new java.awt.GridBagLayout());
+        list.setBackground(Theme.content());
+        java.awt.GridBagConstraints g = new java.awt.GridBagConstraints();
+        g.gridy = 0;
+        for (final Diagnostic.Point p : points) {
+            JLabel mark = new JLabel(dot(p.level));
+            JLabel text = new JLabel("<html><div style='width:390px'>" + escape(p.text).replace("« ", "«&nbsp;").replace(" »", "&nbsp;»") + (p.advice == null ? "" : "<br><font color=\"" + Theme.secondaryHtml() + "\">"
+                    + escape(p.advice) + "</font>") + "</div></html>");
+            g.gridx = 0;
+            g.weightx = 0;
+            g.anchor = java.awt.GridBagConstraints.NORTHWEST;
+            g.insets = new java.awt.Insets(11, 12, 5, 8);
+            list.add(mark, g);
+            g.gridx = 1;
+            g.weightx = 1;
+            g.fill = java.awt.GridBagConstraints.HORIZONTAL;
+            g.insets = new java.awt.Insets(8, 0, 5, 8);
+            list.add(text, g);
+            g.fill = java.awt.GridBagConstraints.NONE;
+            String label = p.tool == Diagnostic.Tool.UNLOCK ? Lang.t("Déverrouiller...") : p.tool == Diagnostic.Tool.PARTITIONS ? Lang.t("Partitions perdues...")
+                    : p.tool == Diagnostic.Tool.REPAIR ? Lang.t("Réparer...") : p.tool == Diagnostic.Tool.DELETED ? p.volume == null ? Lang.t("Fichiers effacés...")
+                            : Lang.t("Voir les fichiers") : null;
+            if (label != null) {
+                JButton b = new JButton(label);
+                b.addActionListener(new ActionListener() {
+                    @Override public void actionPerformed(ActionEvent e) {
+                        d.dispose();
+                        if (disk == null) return;
+                        if (p.tool == Diagnostic.Tool.UNLOCK) unlockDialog(p.volume);
+                        else if (p.tool == Diagnostic.Tool.PARTITIONS) partitionsDialog();
+                        else if (p.tool == Diagnostic.Tool.REPAIR) repairDialog();
+                        else if (p.volume != null && Deleted.supported(p.volume)) showDeleted(p.volume);
+                        else recoverDialog();
+                    }
+                });
+                g.gridx = 2;
+                g.weightx = 0;
+                g.insets = new java.awt.Insets(8, 0, 5, 12);
+                list.add(b, g);
+            }
+            g.gridy++;
+        }
+        g.gridx = 0;
+        g.weighty = 1;
+        list.add(javax.swing.Box.createVerticalStrut(1), g);
+        JButton copy = new JButton(Lang.t("Copier le rapport")), close = new JButton(Lang.t("Fermer"));
+        copy.addActionListener(new ActionListener() {
+            @Override public void actionPerformed(ActionEvent e) {
+                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(Diagnostic.text(points)), null);
+            }
+        });
+        close.addActionListener(new ActionListener() {
+            @Override public void actionPerformed(ActionEvent e) { d.dispose(); }
+        });
+        JPanel south = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 8));
+        south.add(copy);
+        south.add(close);
+        javax.swing.JScrollPane sp = new javax.swing.JScrollPane(list, javax.swing.JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                javax.swing.JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        sp.setBorder(BorderFactory.createEmptyBorder());
+        sp.getVerticalScrollBar().setUnitIncrement(16);
+        JPanel c = new JPanel(new BorderLayout());
+        c.add(sp, BorderLayout.CENTER);
+        c.add(south, BorderLayout.SOUTH);
+        d.setContentPane(c);
+        d.getRootPane().setDefaultButton(close);
+        d.pack();
+        d.setSize(Math.max(690, d.getWidth() + 20), Math.min(560, d.getHeight() + 20));
+        d.setLocationRelativeTo(this);
+        d.setVisible(true);
+    }
+
+    /** Finds the deleted files of a volume by their names and shows them as a partition. */
+    void showDeleted(final Volume v) {
+        final Disk dk = disk;
+        final Volume[] made = new Volume[1];
+        runTask(Lang.t("Fichiers effacés de ") + v.name, 0, new Task() {
+            @Override public String run(Extractor.Monitor m) throws IOException {
+                List<Deleted.Item> found = Deleted.search(v.fs, m);
+                if (found.isEmpty()) return Lang.t("Aucun fichier effacé retrouvé avec son nom dans ") + v.name + ".";
+                made[0] = deletedVolume(v, found);
+                return found.size() + Lang.t(" fichiers effacés retrouvés avec leur nom dans ") + v.name + ".";
+            }
+        }, new java.util.concurrent.Callable<Void>() {
+            @Override public Void call() {
+                if (disk != dk || made[0] == null) return null;
+                String msg = status.getText();
+                removeVolume(made[0].name);
+                dk.volumes.add(made[0]);
+                showDisk();
+                go(made[0].name + ":/");
+                status.setText(msg);
+                return null;
+            }
+        });
+    }
+
+    private static Volume deletedVolume(Volume v, List<Deleted.Item> found) {
+        Volume w = new Volume(-1, 0, 0, new Deleted.Fs(found, v.name), found.size() + (found.size() > 1 ? Lang.t(" fichiers") : Lang.t(" fichier")), "effaces_" + v.name);
+        w.label = Lang.t("Fichiers effacés de ") + v.name;
+        return w;
+    }
+
+    private void removeVolume(String name) {
+        for (java.util.Iterator<Volume> it = disk.volumes.iterator(); it.hasNext();) if (it.next().name.equals(name)) it.remove();
     }
 
     private void showDisk() {
@@ -2445,7 +2933,7 @@ public final class Gui extends JFrame {
     private void dropIntoFolder(File[] files) {
         if (!editing()) {
             String w = editProblem();
-            if (w != null && disk != null && current != null && current.dir != null && current.vol.fs.editRefusal() != null) {
+            if (w != null && disk != null && current != null && current.dir != null && disk.editRefusal(current.vol) != null) {
                 JOptionPane.showMessageDialog(this, Lang.t("Cette partition ne peut pas être modifiée : ") + w + ".", Lang.t("Ajouter"), JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
@@ -2598,10 +3086,11 @@ public final class Gui extends JFrame {
     private void about() {
         JOptionPane.showMessageDialog(this, Main.NAME + " " + Main.VERSION + "\ndiolum.fr\n\n"
                 + Lang.t("Explore, extrait et modifie les images de disque : disques virtuels (VMDK, VDI, VHD, VHDX,\n")
-                + Lang.t("QCOW2, Parallels, DMG, E01...), images brutes, CD et DVD (ISO, NRG, BIN/CUE),\n")
+                + Lang.t("QCOW2, Parallels, DMG, E01...), images brutes ou compressées, CD et DVD (ISO, NRG, BIN/CUE),\n")
                 + Lang.t("avec leurs partitions (MBR, GPT, Apple, BSD, Sun, SGI, Amiga, Atari, LVM, SCO)\n")
                 + Lang.t("et leurs systèmes de fichiers (SCO HTFS et EAFS, NTFS, exFAT, FAT, ext2/3/4, HFS+, APFS,\n")
-                + "XFS, Btrfs, UFS, SquashFS, ISO 9660, UDF...).\n\n"
+                + Lang.t("XFS, Btrfs, F2FS, JFS, ReiserFS, UFS, Minix, Amiga, SquashFS, ISO 9660, UDF...),\n")
+                + Lang.t("y compris chiffrés (BitLocker, LUKS, APFS).\n\n")
                 + Lang.t("Logiciel libre, sous licence GNU GPL version 3 (fichier LICENSE).\n")
                 + "Copyright (C) 2026 diolum.fr",
                 Lang.t("À propos"), JOptionPane.INFORMATION_MESSAGE, Icons.get("diskimage", 64));
@@ -2722,6 +3211,7 @@ public final class Gui extends JFrame {
 
     private String diskSummary() {
         StringBuilder s = new StringBuilder();
+        if (report != null) s.append(Lang.t("DIAGNOSTIC")).append('\n').append(Diagnostic.text(report)).append('\n');
         for (String n : disk.notes) s.append(n).append('\n');
         s.append('\n').append(String.format("%-4s %-8s %-28s %10s  %s%n", Lang.t("N°"), Lang.t("Nom"), "Type", Lang.t("Taille"), Lang.t("Montage, étiquette")));
         for (Volume v : disk.volumes) {
@@ -2737,6 +3227,7 @@ public final class Gui extends JFrame {
         if (v.index >= 0) info.add(new String[] { Lang.t("Division SCO"), String.valueOf(v.index) });
         if (v.fs == null) info.add(new String[] { "Type", v.kind });
         info.add(new String[] { Lang.t("Taille de la partition"), Bin.size(v.sizeBytes) });
+        if (v.system != null) info.add(new String[] { Lang.t("Système installé"), v.system });
         if (v.mount != null) info.add(new String[] { Lang.t("Montée sous Unix en"), v.mount });
         if (v.unlocked) info.add(new String[] { Lang.t("Chiffrement"), Lang.t("déverrouillé") + (v.encryption == null ? "" : ", " + v.encryption) });
         if (v.fs != null) info.addAll(v.fs.info());
@@ -3080,7 +3571,7 @@ public final class Gui extends JFrame {
         if (disk == null) return Lang.t("aucune image ouverte");
         if (disk.editRefusal() != null) return disk.editRefusal();
         if (current == null || current.vol == null || current.dir == null) return Lang.t("choisir d'abord un dossier d'une partition");
-        return current.vol.fs.editRefusal();
+        return disk.editRefusal(current.vol);
     }
 
     private void updateTitle() {
@@ -3106,14 +3597,19 @@ public final class Gui extends JFrame {
             editTools.setVisible(on);
             editTools.getParent().revalidate();
         }
-        statusRight.setText(mod ? Lang.t("Modifications non enregistrées") : on ? Lang.t("Modification activée") : "");
+        statusRight.setText(mod ? Lang.t("Modifications non enregistrées") : on ? Lang.t("Modification activée")
+                : mounted != null ? Lang.t("Monté : ") + mounted.place() : "");
         statusRight.setForeground(mod ? new Color(215, 120, 0) : Widgets.accent());
         updateTitle();
     }
 
     private void toggleEditMode() {
         boolean on = Boolean.TRUE.equals(editMode.getValue(Action.SELECTED_KEY));
-        if (on && disk != null && disk.editRefusal() != null) {
+        if (on && mounted != null) {
+            editMode.putValue(Action.SELECTED_KEY, Boolean.FALSE);
+            JOptionPane.showMessageDialog(this, Lang.t("Le disque est monté en lecture seule : le démonter avant de le modifier."), Lang.t("Mode édition"),
+                    JOptionPane.INFORMATION_MESSAGE);
+        } else if (on && disk != null && disk.editRefusal() != null) {
             editMode.putValue(Action.SELECTED_KEY, Boolean.FALSE);
             JOptionPane.showMessageDialog(this, Lang.t("Modification impossible : ") + disk.editRefusal() + ".", Lang.t("Mode édition"),
                     JOptionPane.INFORMATION_MESSAGE);
@@ -3121,7 +3617,7 @@ public final class Gui extends JFrame {
             StringBuilder s = new StringBuilder();
             for (Volume v : disk.volumes) {
                 if (v.fs == null) continue;
-                String w = v.fs.editRefusal();
+                String w = disk.editRefusal(v);
                 s.append(w == null ? Lang.t("  modifiable : ") : Lang.t("  lecture seule : ")).append(v.name).append(" (").append(v.kind).append(')');
                 if (w != null && !w.startsWith(Lang.t("les partitions"))) s.append(", ").append(w);
                 s.append('\n');
@@ -3482,6 +3978,14 @@ public final class Gui extends JFrame {
 
     /** Before closing the image: offers to save the changes. Returns false to keep it open. */
     private boolean confirmUnsaved() {
+        if (mounted != null) {
+            String[] choices = { Lang.t("Démonter"), Lang.t("Annuler") };
+            int c = JOptionPane.showOptionDialog(this, Lang.t("Le disque « ") + mounted.name + Lang.t(" » est monté. Pour continuer, il faut le démonter ;\n")
+                    + Lang.t("une copie de fichiers en cours serait interrompue."), Lang.t("Disque monté"),
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, choices, choices[0]);
+            if (c != 0) return false;
+            unmount();
+        }
         if (disk == null || !disk.modified()) return true;
         String[] opts = { Lang.t("Ne pas enregistrer"), Lang.t("Annuler") };
         int c = JOptionPane.showOptionDialog(this, Lang.t("Les modifications de ") + disk.displayName() + Lang.t(" n'ont pas été enregistrées.\n")
@@ -3529,17 +4033,26 @@ public final class Gui extends JFrame {
                 + Lang.t("  Images brutes, VMDK (simple, découpé ou plat), VDI et VHD : enregistrement dans le\n")
                 + Lang.t("  fichier lui-même. Autres formats (QCOW2, VHDX, VMDK compressé, OVA, Parallels) :\n")
                 + Lang.t("  « Enregistrer sous une nouvelle image » crée un nouveau fichier .vmdk ou .img.\n\n")
-                + Lang.t("Volumes chiffrés (BitLocker, APFS)\n")
+                + Lang.t("Monter en lecture seule (bouton Monter)\n")
+                + Lang.t("  Fait apparaître le disque dans le Finder ou l'Explorateur, quel que soit son système\n")
+                + Lang.t("  de fichiers : les autres programmes ouvrent ses fichiers directement. Il reste monté\n")
+                + Lang.t("  tant que DiskImage Explorer est ouvert. Rien ne peut y être écrit.\n\n")
+                + Lang.t("Diagnostic du disque (menu Fichier, ou bouton Récupérer)\n")
+                + Lang.t("  Donne le système installé, les partitions chiffrées, abîmées ou perdues, une image\n")
+                + Lang.t("  incomplète et les fichiers effacés récupérables, avec un bouton pour chaque cas.\n\n")
+                + Lang.t("Volumes chiffrés (BitLocker, LUKS, APFS)\n")
                 + Lang.t("  Un volume chiffré porte un cadenas. Un clic dessus, ou Fichier, Déverrouiller un volume\n")
                 + Lang.t("  chiffré, ouvre la demande. BitLocker : mot de passe du volume, clé de récupération de\n")
                 + Lang.t("  48 chiffres ou fichier de clé .BEK ; le mot de passe de la session Windows ne convient\n")
-                + Lang.t("  pas. APFS : mot de passe d'un utilisateur ou clé de secours. Rien n'est gardé et le\n")
-                + Lang.t("  disque reste chiffré. Le disque interne d'un Mac à puce T2 ou Apple Silicon ne se\n")
-                + Lang.t("  déverrouille que sur ce Mac.\n")
-                + Lang.t("  Créer image : une partition BitLocker déverrouillée est copiée déchiffrée ; une\n")
+                + Lang.t("  pas. LUKS : mot de passe ou fichier de clé. APFS : mot de passe d'un utilisateur ou\n")
+                + Lang.t("  clé de secours. Rien n'est gardé et le disque reste chiffré. Le disque interne d'un\n")
+                + Lang.t("  Mac à puce T2 ou Apple Silicon ne se déverrouille que sur ce Mac.\n")
+                + Lang.t("  Créer image : une partition BitLocker ou LUKS déverrouillée est copiée déchiffrée ; une\n")
                 + Lang.t("  partition verrouillée et le disque entier restent chiffrés dans l'image.\n\n")
                 + Lang.t("Récupérer des fichiers effacés (bouton Récupérer)\n")
-                + Lang.t("  La recherche parcourt les zones libres du disque et reconnaît les fichiers à leur\n")
+                + Lang.t("  Sur NTFS, FAT et exFAT, les fichiers encore décrits par le système de fichiers\n")
+                + Lang.t("  reviennent avec leur nom, leur dossier et leur date. La recherche parcourt ensuite\n")
+                + Lang.t("  les zones libres du disque et reconnaît les autres fichiers à leur\n")
                 + Lang.t("  contenu : images, documents, archives, programmes, images de disque, audio, vidéo.\n")
                 + Lang.t("  Les fichiers retrouvés sont rangés par type dans « Fichiers retrouvés ».\n\n")
                 + Lang.t("Partitions perdues (bouton Récupérer)\n")

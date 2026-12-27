@@ -2,6 +2,8 @@ package fr.diolum.diskimage;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.Arrays;
 
 /** Zstandard decompression (RFC 8878), without a dictionary. */
@@ -266,6 +268,64 @@ final class Zstd {
         }
         if (all != null) return all.toByteArray();
         return single == null ? new byte[0] : single;
+    }
+
+    /** Decompresses a .zst file from a stream to another: only the window is kept in memory. */
+    static void stream(InputStream in, OutputStream out) throws IOException {
+        while (true) {
+            int c = in.read();
+            if (c < 0) return;
+            byte[] m = Codecs.take(in, 3);
+            int magic = c | (m[0] & 0xFF) << 8 | (m[1] & 0xFF) << 16 | m[2] << 24;
+            if ((magic & 0xFFFFFFF0) == 0x184D2A50) {
+                for (long n = Bin.u32(Codecs.take(in, 4), 0); n > 0; n -= Math.min(n, 65536)) Codecs.take(in, (int) Math.min(n, 65536));
+                continue;
+            }
+            if (magic != 0xFD2FB528) throw bad();
+            int d = Codecs.take(in, 1)[0] & 0xFF, sizeBytes = d >> 6 == 0 ? (d & 0x20) != 0 ? 1 : 0 : 1 << (d >> 6);
+            long window = 0;
+            if ((d & 0x20) == 0) {
+                int w = Codecs.take(in, 1)[0] & 0xFF;
+                window = 1L << 10 + (w >> 3);
+                window += window / 8 * (w & 7);
+            }
+            int[] idBytes = { 0, 1, 2, 4 };
+            byte[] id = Codecs.take(in, idBytes[d & 3]);
+            if (dictId(id, 0, id.length) != 0) throw new IOException(Lang.t("Zstandard avec dictionnaire non pris en charge"));
+            byte[] sz = Codecs.take(in, sizeBytes);
+            if ((d & 0x20) != 0) window = dictId(sz, 0, sizeBytes) + (sizeBytes == 2 ? 256 : 0);
+            if (window < 0 || window > (1L << 30)) throw new IOException(Lang.t("fenêtre Zstandard trop grande : ") + Bin.size(window));
+            Frame f = new Frame();
+            f.out = new byte[(int) Math.min(window + (1 << 17), 1 << 20) + (4 << 20)];
+            int written = 0;
+            while (true) {
+                byte[] h = Codecs.take(in, 3);
+                int v = (h[0] & 0xFF) | (h[1] & 0xFF) << 8 | (h[2] & 0xFF) << 16, type = v >> 1 & 3, size = v >>> 3;
+                if (f.o + (1 << 18) > f.out.length && f.o > window + (1 << 20)) {
+                    out.write(f.out, written, f.o - written);
+                    int keep = (int) window;
+                    System.arraycopy(f.out, f.o - keep, f.out, 0, keep);
+                    f.o = written = keep;
+                }
+                if (type == 3) throw bad();
+                byte[] b = Codecs.take(in, type == 1 ? 1 : size);
+                if (type != 2) {
+                    f.ensure(size);
+                    if (type == 0) System.arraycopy(b, 0, f.out, f.o, size);
+                    else Arrays.fill(f.out, f.o, f.o + size, b[0]);
+                    f.o += size;
+                } else {
+                    try {
+                        block(b, 0, size, f);
+                    } catch (ArrayIndexOutOfBoundsException e) {
+                        throw bad();
+                    }
+                }
+                if ((v & 1) != 0) break;
+            }
+            out.write(f.out, written, f.o - written);
+            if ((d & 4) != 0) Codecs.take(in, 4);
+        }
     }
 
     private static int frame(byte[] in, int i, int end, Frame f) throws IOException {

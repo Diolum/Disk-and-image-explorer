@@ -472,9 +472,10 @@ final class VmfsFs extends FileSystem {
     @Override public void copy(Entry file, OutputStream out, long max) throws IOException {
         Fd f = (Fd) file.handle;
         long total = Math.min(f.size, max);
-        byte[] buf = new byte[1 << 20];
+        byte[] buf = buffer(total);
         for (long p = 0; p < total; p += buf.length) {
             int n = (int) Math.min(buf.length, total - p);
+            if (before(out, n)) continue;
             f.read(p, buf, 0, n);
             out.write(buf, 0, n);
         }

@@ -86,6 +86,12 @@ public final class ExtFs extends FileSystem {
         }
     }
 
+    @Override String uuid() { return uuid(sb, 104); }
+
+    @Override long length() { return blocksCount * bs; }
+
+    @Override boolean parallel() { return true; }
+
     @Override public String typeName() {
         if ((incompat & (INCOMPAT_EXTENTS | INCOMPAT_64BIT | INCOMPAT_FLEX_BG | INCOMPAT_INLINE_DATA)) != 0) return "ext4";
         return (compat & 4) != 0 ? "ext3" : "ext2";
@@ -252,7 +258,7 @@ public final class ExtFs extends FileSystem {
             out.write(ino.block, 0, (int) total);
             return;
         }
-        byte[] buf = new byte[1 << 20];
+        byte[] buf = buffer(total);
         long pos = 0;
         for (Extent e : extents(ino)) {
             long start = e.logical * (long) bs;
@@ -261,6 +267,10 @@ public final class ExtFs extends FileSystem {
             long end = Math.min(total, (e.logical + e.count) * (long) bs);
             while (pos < end) {
                 int n = (int) Math.min(buf.length, end - pos);
+                if (before(out, n)) {
+                    pos += n;
+                    continue;
+                }
                 if (e.physical == 0) Arrays.fill(buf, 0, n, (byte) 0);
                 else {
                     long phys = e.physical + (pos - start) / bs;

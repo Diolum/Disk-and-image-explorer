@@ -81,6 +81,8 @@ public final class Disk implements Closeable {
                 scan();
                 rescueRaw();
                 identify();
+                cutShort();
+                Systems.identify(this);
             }
             ok = true;
         } finally {
@@ -97,6 +99,14 @@ public final class Disk implements Closeable {
 
     /** null when the partitions of this image can be modified, otherwise the reason. */
     public String editRefusal() { return optical ? Lang.t("les images de CD et de DVD sont en lecture seule") : null; }
+
+    /** null when this partition can be modified, otherwise the reason: its format, or an image that is read-only (unlocked, thin...). */
+    public String editRefusal(Volume v) {
+        if (editRefusal() != null) return editRefusal();
+        if (v.fs == null) return Lang.t("cette partition n'est pas lisible");
+        if (v.fs.editRefusal() != null) return v.fs.editRefusal();
+        return v.own == null ? null : v.own.writeRefusal();
+    }
 
     /** null when saving into the original file is possible, otherwise the reason ("Save as" remains). */
     public String saveRefusal() { return optical ? editRefusal() : original.writeRefusal(); }
@@ -133,6 +143,16 @@ public final class Disk implements Closeable {
         return null;
     }
 
+    /** The remarks made about a damaged GPT table, which the diagnostic looks for. */
+    static String gptErased() { return Lang.t("Secteur 0 (MBR de protection) effacé ou endommagé : la table GPT a été lue quand même"); }
+
+    static String gptRescued() { return Lang.t("Table GPT du début du disque endommagée : la copie de secours (fin du disque) a été utilisée"); }
+
+    static String gptDoubtful() { return Lang.t("Table GPT endommagée (sommes de contrôle fausses) : contenu à vérifier"); }
+
+    /** Bytes the partition table announces past the end of the image: 0 when the image is complete. */
+    long missing;
+
     // ---------------------------------------------------------------- partition search
 
     private void scan() throws IOException {
@@ -147,7 +167,7 @@ public final class Disk implements Closeable {
             notes.add(Lang.t("Image d'un volume seul (") + bare.typeName() + Lang.t("), sans table de partitions"));
             if (bare instanceof LockedFs) {
                 LockedFs.Opened o = ((LockedFs) bare).unlockFree();
-                if (o != null) opened(whole, o, notes);
+                if (o != null) opened(whole, o, volumes, notes);
             }
         } else if (scheme(Lang.t("Table de partitions Apple (APM)"), Schemes.apm(image, 0, image.size()))
                 || scheme(Lang.t("Étiquette de disque Sun"), Schemes.sun(image, 0, image.size()))
@@ -165,14 +185,22 @@ public final class Disk implements Closeable {
                 for (int i = 0; i < 4; i++) {
                     int o = 446 + 16 * i, type = Bin.u8(mbr, o + 4);
                     long lba = Bin.u32(mbr, o + 8), num = Bin.u32(mbr, o + 12);
-                    if (type == 0 || num == 0 || lba == 0 || lba * 512 >= image.size()) continue;
+                    if (type == 0 || num == 0 || lba == 0) continue;
+                    if (lba * 512 >= image.size()) {
+                        beyond("p" + (i + 1), lba, num);
+                        continue;
+                    }
                     if (type == 0x63 && scoPartition(lba, num, Bin.u8(mbr, o + 5) + 1, Bin.u8(mbr, o + 6) & 63)) continue;
-                    if (type == 0x05 || type == 0x0F || type == 0x85) extended(lba);
+                    if (type == 0x05 || type == 0x0F || type == 0x85) {
+                        extended(lba);
+                        // Old tools rounded it up to a whole cylinder, a little past the end of the disk.
+                        if ((lba + num) * 512 > image.size() + (8 << 20)) outsideEnd = Math.max(outsideEnd, (lba + num) * 512);
+                    }
                     else partition(i + 1, lba, num, mbrType(type));
                 }
             }
         } else if (gpt()) {
-            notes.add(Lang.t("Secteur 0 (MBR de protection) effacé ou endommagé : la table GPT a été lue quand même"));
+            notes.add(gptErased());
         }
         if (volumes.isEmpty()) {
             if (!scheme(Lang.t("Étiquette de disque BSD"), Schemes.bsd(image, 0, image.size(), ""))
@@ -214,6 +242,33 @@ public final class Disk implements Closeable {
         sortVolumes();
     }
 
+    /** Partitions of the table that start after the end of the image: their name, and where the last one ends. */
+    private final List<String> outside = new ArrayList<String>();
+    private long outsideEnd;
+
+    private void beyond(String name, long lba, long sectors) {
+        outside.add(name);
+        outsideEnd = Math.max(outsideEnd, (lba + sectors) * 512);
+    }
+
+    /** Tells what an image shorter than its disk has lost, from the partition table or from the file system itself. */
+    private void cutShort() {
+        // Random data can look like a table: a partition out of reach only counts when another one is there.
+        boolean real = false;
+        for (Volume v : volumes) if (v.fs != null && v.startByte > 0) real = true;
+        if (real && outsideEnd > 0) {
+            missing = Math.max(missing, outsideEnd - image.size());
+            for (String n : outside) notes.add("Partition " + n + Lang.t(" : absente, l'image est plus courte que le disque d'origine"));
+        }
+        for (Volume v : volumes) {
+            if (v.fs == null || v.own != null) continue;
+            long lack = v.startByte + v.fs.length() - image.size();
+            if (v.fs.length() <= 0 || lack <= 512 || lack <= missing) continue;
+            missing = lack;
+            notes.add(Lang.t("Il manque ") + Bin.size(lack) + Lang.t(" à la fin de l'image, d'après la taille du système de fichiers"));
+        }
+    }
+
     private void sortVolumes() {
         Collections.sort(volumes, new Comparator<Volume>() {
             @Override public int compare(Volume a, Volume b) {
@@ -246,17 +301,22 @@ public final class Disk implements Closeable {
 
     /**
      * Unlocks an encrypted volume with its password or key: its contents become readable. Nothing is written,
-     * and the password is not kept. Throws an IOException if it is rejected.
+     * and the password is not kept. Throws an IOException if it is rejected. Returns the volume to show: v itself, or
+     * the first of those it contained (an encrypted Linux disk usually holds several logical volumes).
      */
-    public void unlock(Volume v, char[] password) throws IOException {
+    public Volume unlock(Volume v, char[] password) throws IOException {
         if (!locked(v)) throw new IOException(Lang.t("ce volume n'est pas verrouillé"));
-        opened(v, ((LockedFs) v.fs).unlock(password), notes);
+        Volume o = opened(v, ((LockedFs) v.fs).unlock(password), volumes, notes);
+        Systems.identify(this);
+        return o;
     }
 
     /** Unlocks an encrypted volume with a key file. */
-    public void unlock(Volume v, File keyFile) throws IOException {
+    public Volume unlock(Volume v, File keyFile) throws IOException {
         if (!locked(v)) throw new IOException(Lang.t("ce volume n'est pas verrouillé"));
-        opened(v, ((LockedFs) v.fs).unlock(keyFile), notes);
+        Volume o = opened(v, ((LockedFs) v.fs).unlock(keyFile), volumes, notes);
+        Systems.identify(this);
+        return o;
     }
 
     /**
@@ -270,7 +330,22 @@ public final class Disk implements Closeable {
         return v.own != null ? Lang.t("déverrouillée : copiée déchiffrée") : Lang.t("déverrouillée, mais copiée telle quelle, encore chiffrée");
     }
 
-    private static void opened(Volume v, LockedFs.Opened o, List<String> notes) {
+    private Volume opened(Volume v, LockedFs.Opened o, List<Volume> volumes, List<String> notes) {
+        if (o.fs == null && o.own != null) {
+            List<Volume> inside = inside(v, o);
+            if (!inside.isEmpty()) {
+                int at = volumes.indexOf(v);
+                if (at >= 0) volumes.remove(at);
+                volumes.addAll(at >= 0 ? at : volumes.size(), inside);
+                v.fs = null;
+                v.unlocked = true;
+                Volume show = inside.get(0);
+                for (Volume k : inside) if (show.fs == null && k.fs != null) show = k;
+                notes.add("Volume " + v.name + Lang.t(" déverrouillé : ") + inside.size() + (inside.size() > 1 ? " volumes" : " volume")
+                        + (o.note == null ? "" : ", " + o.note));
+                return show;
+            }
+        }
         v.fs = o.fs;
         v.kind = o.kind;
         v.unlocked = true;
@@ -279,6 +354,33 @@ public final class Disk implements Closeable {
         if (o.fs != null && o.fs.label() != null) v.label = o.fs.label();
         notes.add("Volume " + v.name + (v.label == null ? "" : Lang.t(" « ") + v.label + Lang.t(" »")) + Lang.t(" déverrouillé : ") + o.kind
                 + (o.note == null ? "" : ", " + o.note));
+        return v;
+    }
+
+    /** What an unlocked volume holds when it is not a file system: logical volumes (LVM), a RAID 1 member, a table. */
+    private List<Volume> inside(Volume v, LockedFs.Opened o) {
+        List<Volume> found = new ArrayList<Volume>(), out = new ArrayList<Volume>();
+        List<String> said = new ArrayList<String>();
+        try {
+            addPart(v.name, 0, o.own.size(), "", o.own, 1, null, found, said);
+        } catch (IOException | RuntimeException e) {
+            return out;
+        }
+        if (found.size() == 1 && found.get(0).fs == null) return out;
+        for (Volume x : found) {
+            Volume k = new Volume(-1, v.startByte, x.sizeBytes, x.fs, x.kind, x.name);
+            if (k.label == null) k.label = x.label;
+            k.own = x.own;
+            if (k.own == null) {
+                List<long[]> run = new ArrayList<long[]>();
+                run.add(new long[] { 0, x.startByte, x.sizeBytes });
+                k.own = new Schemes.Mapped(o.own, run, x.name);
+            }
+            k.unlocked = true;
+            k.encryption = o.note;
+            out.add(k);
+        }
+        return out;
     }
 
     // ---------------------------------------------------------------- lost partitions
@@ -397,11 +499,11 @@ public final class Disk implements Closeable {
                 if (lba <= 1 || lba > last || (lba == alt && alt == last)) continue;
                 byte[] k = image.read(lba * sector, 512);
                 if (Bin.latin1(k, 0, 8).equals("EFI PART") && gptHeaderOk(k)
-                        && gptTable(k, sector, true, Lang.t("Table GPT du début du disque endommagée : la copie de secours (fin du disque) a été utilisée")))
+                        && gptTable(k, sector, true, gptRescued()))
                     return true;
             }
             // No intact copy: read anyway what the start header names.
-            if (signed && gptTable(h, sector, false, Lang.t("Table GPT endommagée (sommes de contrôle fausses) : contenu à vérifier"))) return true;
+            if (signed && gptTable(h, sector, false, gptDoubtful())) return true;
         }
         return false;
     }
@@ -434,7 +536,11 @@ public final class Disk implements Closeable {
             String type = guid(t, o);
             if (type.equals("00000000-0000-0000-0000-000000000000")) continue;
             long first = Bin.u64(t, o + 32), last = Bin.u64(t, o + 40);
-            if (last < first || first * sector >= image.size()) continue;
+            if (last < first) continue;
+            if (first * sector >= image.size()) {
+                beyond("p" + (i + 1), first * (sector / 512), (last - first + 1) * (sector / 512));
+                continue;
+            }
             String name = new String(t, o + 56, 72, java.nio.charset.StandardCharsets.UTF_16LE);
             int z = name.indexOf('\0');
             if (z >= 0) name = name.substring(0, z);
@@ -547,6 +653,12 @@ public final class Disk implements Closeable {
     /** Adds an ordinary partition and looks for the file system it holds. */
     private Volume partition(int number, long lba, long num, String typeName) throws IOException {
         long start = lba * 512, bytes = Math.min(num * 512, image.size() - start);
+        // One sector of tolerance: some tables count the disk a little too large.
+        if (start < image.size() && num * 512 > image.size() - start + 512) {
+            missing = Math.max(missing, start + num * 512 - image.size());
+            notes.add("Partition p" + number + Lang.t(" : il lui manque ") + Bin.size(start + num * 512 - image.size())
+                    + Lang.t(" à la fin, l'image est plus courte que le disque d'origine"));
+        }
         return addPart("p" + number, start, bytes, typeName, image, 0, null);
     }
 
@@ -634,7 +746,7 @@ public final class Disk implements Closeable {
         if (fs instanceof LockedFs) {
             // Protection suspended or volume already decrypted: no password is needed.
             LockedFs.Opened o = ((LockedFs) fs).unlockFree();
-            if (o != null) opened(v, o, notes);
+            if (o != null) return opened(v, o, volumes, notes);
         }
         return v;
     }
@@ -742,18 +854,20 @@ public final class Disk implements Closeable {
     private String unreadable(DiskImage image, long start, String typeName) throws IOException {
         byte[] b = image.read(start, 4096);
         if (Bin.latin1(b, 3, 8).equals("-FVE-FS-")) return Lang.t("BitLocker (chiffré, informations de clés illisibles)");
-        if (Bin.latin1(b, 0, 6).equals("LUKS\u00ba\u00be")) return Lang.t("LUKS (chiffré, non pris en charge)");
+        if (Bin.latin1(b, 0, 6).equals("LUKS\u00ba\u00be")) return Lang.t("LUKS (chiffré, en-tête illisible)");
         if (Bin.latin1(b, 4086, 10).equals("SWAPSPACE2")) return "swap Linux";
         if (Bin.latin1(b, 512, 8).equals("LABELONE")) return Lang.t("LVM (non pris en charge)");
         if (Bin.latin1(b, 3, 4).equals("ReFS")) return Lang.t("ReFS (non pris en charge)");
-        if (Bin.u32(b, 1024) == 0xF2F52010L) return Lang.t("F2FS (non pris en charge)");
+        if (Bin.u32(b, 1024) == 0xE0F5E1E2L) return Lang.t("EROFS (non pris en charge)");
+        if (Bin.u16(b, 1024 + 6) == 0x3434) return Lang.t("NILFS2 (non pris en charge)");
+        if (Bin.u32(b, 1024) == 0xF2F52010L) return Lang.t("F2FS (endommagé)");
         if (Bin.u16(b, 1024 + 16) == 0x137F || Bin.u16(b, 1024 + 16) == 0x138F || Bin.u16(b, 1024 + 16) == 0x2468
-                || Bin.u16(b, 1024 + 16) == 0x2478 || Bin.u16(b, 1024 + 24) == 0x4D5A) return Lang.t("Minix (non pris en charge)");
+                || Bin.u16(b, 1024 + 16) == 0x2478 || Bin.u16(b, 1024 + 24) == 0x4D5A) return Lang.t("Minix (endommagé)");
         if (image.size() > start + 70000) {
             byte[] c = image.read(start + 32768, 4096);
-            if (Bin.latin1(c, 0, 4).equals("JFS1")) return Lang.t("JFS (non pris en charge)");
+            if (Bin.latin1(c, 0, 4).equals("JFS1")) return Lang.t("JFS (endommagé)");
             byte[] r = image.read(start + 65536, 128);
-            if (Bin.latin1(r, 52, 6).equals("ReIsEr")) return Lang.t("ReiserFS (non pris en charge)");
+            if (Bin.latin1(r, 52, 6).equals("ReIsEr")) return Lang.t("ReiserFS (endommagé)");
             byte[] z = image.read(start + 128 * 1024, 8);
             if (Bin.u64(z, 0) == 0x00BAB10CL || Bin.be64(z, 0) == 0x00BAB10CL) return Lang.t("ZFS (non pris en charge)");
             String vm = VmfsFs.refusal(image, start);
@@ -783,6 +897,7 @@ public final class Disk implements Closeable {
         if (fs == null) fs = ExtFs.probe(image, start, bytes);
         if (fs == null) fs = ScoFs.probe(image, start, bytes);
         if (fs == null) fs = MoreFs.probe(image, start, bytes);
+        if (fs == null) fs = Luks.probe(image, start, bytes);
         return fs;
     }
 

@@ -50,6 +50,13 @@ test/     gen.py fabrique de petites images de disque SCO au contenu fictif
           d'une image, puis vérifie que tout est retrouvé (paquet gdisk)
           image_formats.sh copie une image dans chaque format et la compare à la source
           après reconversion par qemu-img (paquet qemu-utils)
+          compatibilite.sh relit une même image dans une vingtaine de formats : anciens
+          disques virtuels, instantanés, images compressées, LUKS ; vérifie aussi le
+          diagnostic et les fichiers effacés rendus avec leur nom (aucun droit root)
+          reparation_prudente.sh vérifie que « Réparer le disque » n'écrit jamais par-dessus
+          des données ou une table valable (paquet gdisk)
+          MountTest.java lit un disque entier par les serveurs NFS et WebDAV, compare chaque
+          fichier à une lecture directe et vérifie que les écritures sont refusées
 docs/     ces notes et les captures du README
 
 Le programme n'utilise aucune bibliothèque extérieure : un JDK suffit pour le compiler.
@@ -80,19 +87,40 @@ Rôle des fichiers de src/ :
     Lang.java        langue du programme : choix (option, menu, langue du système),
                      lecture de lang_xx.txt, traduction des textes
 
+    Bin.java         lecture des nombres et des textes dans les blocs du disque
+    FileSystem.java  ce que tout lecteur de système de fichiers doit savoir faire
+    Entry.java       un fichier, un dossier ou un lien, avec ses droits et ses dates
+    Volume.java      une partition affichée : nom, type, étiquette, système installé
     DiskImage.java   accès au disque : image brute, cache de lecture, couche des
                      modifications en attente (enregistrées seulement sur demande)
+    Handles.java     plusieurs accès ouverts sur le même fichier, pour lire en parallèle
+    ReadAhead.java   lecture anticipée d'un grand parcours, avec les zones illisibles
+    Ordered.java     travail réparti sur plusieurs cœurs, résultats remis dans l'ordre
     Disk.java        tables de partitions MBR et GPT, table des divisions SCO, noms, liens,
                      enregistrement des modifications, choix du lecteur de chaque partition
     Schemes.java     autres tables : Apple, BSD, Sun, Solaris x86, SGI, Amiga, Atari,
-                     LVM2, RAID md en miroir
+                     RAID md en miroir
+    Lvm.java         volumes LVM2 : linéaires, en bandes, en miroir, RAID 1, volumes légers
+                     et leurs instantanés
+    Systems.java     système installé sur une partition (registre de Windows, os-release...)
+                     et points de montage de /etc/fstab
+    Diagnostic.java  examen d'un disque : liste de points avec leur gravité et la fonction
+                     qui convient
     MacImages.java   images Apple DMG (UDIF), .sparseimage, .sparsebundle
+    MoreDisks.java   QCOW version 1, QED, ASIF d'Apple, images « sparse » d'Android
+    Unpack.java      images compressées (gz, bz2, xz, zst, zip), décompressées dans un
+                     fichier temporaire
     Ewf.java         images EnCase / EWF (.E01, .s01), en plusieurs fichiers
     Split.java       images brutes découpées (.001, .002...)
     PhysicalDisks.java  disques de l'ordinateur : liste (diskutil, PowerShell, lsblk),
                      lecture alignée sur les secteurs, droits d'administrateur
     DiskHelper.java  lecteur de disques sans fenêtre lancé en administrateur (macOS,
                      Linux), qui répond par deux tubes nommés
+    Mount.java       montage en lecture seule : commandes de macOS et de Windows, démontage
+    MountTree.java   le disque vu comme une seule arborescence, pour les deux serveurs : noms,
+                     liens gardés à l'intérieur du disque, lecture anticipée des fichiers
+    NfsServer.java   serveur NFS version 3 en lecture seule, sur 127.0.0.1 (macOS)
+    DavServer.java   serveur WebDAV en lecture seule, sur 127.0.0.1 (Windows, Linux)
     Repair.java      réparation d'un disque de l'ordinateur : plan (table MBR ou GPT,
                      amorces et superblocs de secours, vérification fsck du système de
                      fichiers), image de secours, démontage, écriture, restauration
@@ -111,8 +139,11 @@ Rôle des fichiers de src/ :
     CarverMore.java  types ajoutés à la recherche : RAR, TAR, EXE et DLL, classes et sources
                      Java, SVG, STL, OBJ, 3MF, iWork, images de disque
     CarvedFs.java    fichiers retrouvés présentés comme une partition
+    Deleted.java     fichiers effacés encore décrits par NTFS, FAT ou exFAT : nom, dossier,
+                     date, contenu en partie repris ou non
     Codecs.java      décompresseurs : zlib, bzip2, ADC, LZVN, LZFSE, LZ4, LZO, LZMA,
                      LZMA2, XZ
+    Wof.java         fichiers « Compact OS » de Windows : XPRESS et LZX
     Zstd.java        décompresseur Zstandard
     Decmpfs.java     fichiers compressés de HFS+ et APFS
     HfsFs.java       HFS+, HFSX, HFS
@@ -122,7 +153,11 @@ Rôle des fichiers de src/ :
     Bitlocker.java   volumes BitLocker : blocs d'informations, mot de passe, clé de
                      récupération, fichier .BEK, clé en clair, volume déchiffré (secteurs
                      déplacés, zones réservées, chiffrement partiel)
-    LockedFs.java    volume chiffré encore verrouillé (BitLocker, APFS)
+    Luks.java        volumes LUKS 1 et 2 : en-tête et sa copie, mots de passe, fichier de clé
+    Kdf.java         calcul des clés de LUKS : PBKDF2, BLAKE2b, Argon2i et Argon2id (dans un
+                     second Java quand la mémoire du premier ne suffit pas)
+    Json.java        lecture du JSON de l'en-tête LUKS 2
+    LockedFs.java    volume chiffré encore verrouillé (BitLocker, LUKS, APFS)
     VolumeCipher.java  déchiffrement des secteurs : AES-XTS, AES-CBC, diffuseur Elephant
     Aes.java         AES par blocs : celui de Java, ou celui écrit ici pour les Java 8
                      anciens qui refusent les clés de 256 bits (-Ddiskimage.aes=interne
@@ -130,6 +165,11 @@ Rôle des fichiers de src/ :
     UfsFs.java       UFS1, UFS2
     XfsFs.java       XFS v4 et v5
     BtrfsFs.java     Btrfs (un disque, compression, sous-volumes)
+    F2fs.java        F2FS (données dans l'inode, compression)
+    JfsFs.java       JFS (Linux, OS/2)
+    ReiserFs.java    ReiserFS 3.5 et 3.6
+    MinixFs.java     Minix v1, v2, v3
+    AmigaFs.java     Amiga OFS et FFS (disquettes ADF, disques durs)
     SquashFs.java    SquashFS 4
     RomFs.java       cramfs, romfs
     MoreFs.java      reconnaissance de ces systèmes de fichiers
@@ -145,8 +185,10 @@ Rôle des fichiers de src/ :
     ExtFs.java       ext2, ext3, ext4 (blocs indirects, extents, données dans l'inode),
                      lecture et modification (sommes de contrôle metadata_csum comprises)
     FatFs.java       FAT12, FAT16, FAT32, lecture et modification (noms longs)
-    VirtualDisks.java  disques virtuels VDI, VHD, VHDX, QCOW2, Parallels (écriture VDI, VHD)
-    Vmdk.java        VMDK (sparse, compressé, descripteur à plusieurs morceaux), archives OVA,
+    VirtualDisks.java  disques virtuels VDI, VHD, VHDX, QCOW2, Parallels et leurs instantanés
+                     (écriture VDI, VHD)
+    Vmdk.java        VMDK (sparse, compressé, descripteur à plusieurs morceaux, instantanés,
+                     vmfsSparse et seSparse d'ESXi), archives OVA,
                      écriture des VMDK non compressés
     OpticalDisc.java images de CD et DVD : ISO, NRG, BIN/CUE, image brute de CD
     IsoFs.java       ISO 9660, Joliet, Rock Ridge

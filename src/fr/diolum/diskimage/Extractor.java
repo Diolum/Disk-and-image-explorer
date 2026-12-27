@@ -54,6 +54,8 @@ public final class Extractor {
     public final List<String> errors = new ArrayList<String>();
     private PrintWriter csv;
     private long lastReport;
+    /** Files are read and written by several threads; the list, the dates and the counters follow in order. */
+    private Ordered work;
 
     public Extractor(Disk disk, Monitor monitor) {
         this.disk = disk;
@@ -73,18 +75,32 @@ public final class Extractor {
         monitor.message("Partition " + v.name + Lang.t(" vers ") + target);
         csv = openList(new File(outDir, v.folderName() + "_liste.csv"));
         try {
+            work = new Ordered(threads(v.fs));
             extractDir(v, v.fs.root(), target);
+            work.finish();
         } finally {
+            if (work != null) work.close();
+            work = null;
             csv.close();
             csv = null;
         }
     }
 
+    /** One thread for a real disk, whose heads would have to go back and forth, and for formats that keep state. */
+    private int threads(FileSystem fs) { return disk.isDevice() || !fs.parallel() ? 1 : Ordered.threads(); }
+
     /** Extracts a selection of files and folders straight into outDir. */
     public void extractEntries(Volume v, List<Entry> entries, File outDir) throws IOException {
         Files.createDirectories(outDir.toPath());
         Set<String> used = new HashSet<String>();
-        for (Entry e : entries) extractOne(v, e, e.parentPath(), outDir, used);
+        work = new Ordered(threads(v.fs));
+        try {
+            for (Entry e : entries) extractOne(v, e, e.parentPath(), outDir, used);
+            work.finish();
+        } finally {
+            work.close();
+            work = null;
+        }
     }
 
     /** Writes only the list of a partition's contents, without copying anything. */
@@ -117,36 +133,34 @@ public final class Extractor {
         else specials++;
     }
 
-    private void extractDir(Volume v, Entry dir, File target) throws IOException {
+    private void extractDir(Volume v, final Entry dir, final File target) throws IOException {
         if (monitor.cancelled()) throw new Cancelled();
-        try {
-            Files.createDirectories(target.toPath());
-        } catch (IOException ex) {
-            error(dir.path, ex);
-            return;
-        }
         List<Entry> list;
         try {
+            Files.createDirectories(target.toPath());
             list = v.fs.list(dir);
-        } catch (IOException ex) {
-            error(dir.path, ex);
+        } catch (final IOException ex) {
+            work.then(new Ordered.Step<Void>() {
+                @Override public void run(Void r) { error(dir.path, ex); }
+            });
             return;
         }
         Set<String> used = new HashSet<String>();
         for (Entry e : list) extractOne(v, e, dir.path, target, used);
-        setTime(target, dir.mtime);
+        // Once the last file of the folder is written: writing in it would change its date again.
+        work.then(new Ordered.Step<Void>() {
+            @Override public void run(Void r) { setTime(target, dir.mtime); }
+        });
     }
 
-    private void extractOne(Volume v, Entry e, String dirPath, File target, Set<String> used) throws IOException {
+    private void extractOne(Volume v, final Entry e, String dirPath, File target, Set<String> used) throws IOException {
         if (monitor.cancelled()) throw new Cancelled();
-        count(e);
         if (e.isDir()) {
             String safe = safeName(e.name, used);
-            row(csv, e, safe, "");
+            line(e, safe, "");
             extractDir(v, e, new File(target, safe));
         } else if (e.isFile()) {
-            String safe = safeName(e.name, used);
-            row(csv, e, safe, write(e, new File(target, safe)) ? "" : Lang.t("erreur de lecture"));
+            file(e, e, safeName(e.name, used), target, "");
         } else if (e.isLink()) {
             Disk.Target t = null;
             if (copyLinkTargets) {
@@ -156,43 +170,60 @@ public final class Extractor {
                     t = null;
                 }
             }
-            if (t != null && t.entry.isFile()) {
-                String safe = safeName(e.name, used);
-                boolean ok = write(t.entry, new File(target, safe));
-                row(csv, e, safe, ok ? Lang.t("lien remplacé par une copie du fichier visé") : Lang.t("erreur de lecture"));
-            } else if (t != null && t.entry.isDir()) {
-                row(csv, e, "", Lang.t("lien vers un dossier, non recopié"));
-            } else {
-                row(csv, e, "", copyLinkTargets ? Lang.t("lien dont la cible est introuvable") : Lang.t("lien non recopié"));
-            }
+            if (t != null && t.entry.isFile()) file(e, t.entry, safeName(e.name, used), target, Lang.t("lien remplacé par une copie du fichier visé"));
+            else if (t != null && t.entry.isDir()) line(e, "", Lang.t("lien vers un dossier, non recopié"));
+            else line(e, "", copyLinkTargets ? Lang.t("lien dont la cible est introuvable") : Lang.t("lien non recopié"));
         } else {
-            row(csv, e, "", Lang.t("fichier spécial, non copié"));
+            line(e, "", Lang.t("fichier spécial, non copié"));
         }
-        if (!e.isDir()) report(e.path, false);
     }
 
-    private boolean write(Entry e, File out) throws IOException {
+    /** An item with nothing to copy: its line in the list, in its turn. */
+    private void line(final Entry e, final String safe, final String note) throws IOException {
+        work.then(new Ordered.Step<Void>() {
+            @Override public void run(Void r) {
+                count(e);
+                row(csv, e, safe, note);
+            }
+        });
+    }
+
+    /** Copies the contents of what (e itself, or the file a link points to) to target/safe, then writes e's line. */
+    private void file(final Entry e, final Entry what, final String safe, final File target, final String note) throws IOException {
+        work.add(new java.util.concurrent.Callable<IOException>() {
+            @Override public IOException call() throws IOException { return write(what, new File(target, safe)); }
+        }, new Ordered.Step<IOException>() {
+            @Override public void run(IOException failure) {
+                count(e);
+                if (failure != null) error(what.path, failure);
+                row(csv, e, safe, failure != null ? Lang.t("erreur de lecture") : note);
+                copied(0, e.path);
+            }
+        });
+    }
+
+    /** Writes a file; returns what went wrong, or null. */
+    private IOException write(Entry e, File out) throws IOException {
+        if (monitor.cancelled()) throw new Cancelled();
         OutputStream os = null;
         try {
-            os = new Counting(new BufferedOutputStream(Files.newOutputStream(out.toPath()), 1 << 16), e.path);
+            os = new Counting(new BufferedOutputStream(Files.newOutputStream(out.toPath()), (int) Math.max(512, Math.min(1 << 16, e.size))), e.path);
             e.fs.copy(e, os, Long.MAX_VALUE);
             os.close();
             os = null;
             setTime(out, e.mtime);
-            return true;
+            return null;
         } catch (Cancelled c) {
             closeQuietly(os);
             Files.deleteIfExists(out.toPath());
             throw c;
         } catch (IOException ex) {
             closeQuietly(os);
-            error(e.path, ex);
-            return false;
+            return ex;
         } catch (java.nio.file.InvalidPathException ex) {
             // A name this computer cannot write (language set without accents): the file is counted as an error.
             closeQuietly(os);
-            error(e.path, new IOException(Lang.t("nom impossible à écrire sur cet ordinateur")));
-            return false;
+            return new IOException(Lang.t("nom impossible à écrire sur cet ordinateur"));
         }
     }
 
@@ -220,7 +251,9 @@ public final class Extractor {
         monitor.message(Lang.t("Erreur : ") + m);
     }
 
-    private void report(String current, boolean inFile) {
+    /** n more bytes written; tells the monitor from time to time. Called by every thread. */
+    private synchronized void copied(int n, String current) {
+        bytes += n;
         long now = System.currentTimeMillis();
         if (now - lastReport < 100) return;
         lastReport = now;
@@ -239,14 +272,13 @@ public final class Extractor {
 
         @Override public void write(int b) throws IOException {
             out.write(b);
-            bytes++;
+            copied(1, path);
         }
 
         @Override public void write(byte[] b, int off, int len) throws IOException {
             if (monitor.cancelled()) throw new Cancelled();
             out.write(b, off, len);
-            bytes += len;
-            report(path, true);
+            copied(len, path);
         }
 
         @Override public void close() throws IOException { out.close(); }
@@ -258,6 +290,12 @@ public final class Extractor {
      * A name usable on Windows, macOS and Linux, unique within its folder regardless of case.
      */
     String safeName(String name, Set<String> used) {
+        String r = portable(name, used);
+        if (!r.equals(name)) renamed++;
+        return r;
+    }
+
+    static String portable(String name, Set<String> used) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < name.length(); i++) {
             char c = name.charAt(i);
@@ -270,7 +308,6 @@ public final class Extractor {
         if (RESERVED.contains((dot < 0 ? s : s.substring(0, dot)).toUpperCase(Locale.ROOT))) s = "_" + s;
         String r = s;
         for (int n = 2; !used.add(r.toLowerCase(Locale.ROOT)); n++) r = s + "~" + n;
-        if (!r.equals(name)) renamed++;
         return r;
     }
 

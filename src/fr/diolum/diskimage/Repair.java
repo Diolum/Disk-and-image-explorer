@@ -168,7 +168,11 @@ final class Repair {
         long last = diskSize / sector - 1;
         byte[] h1 = img.read(sector, 512), h2 = img.read(last * sector, 512);
         boolean p1 = gptHeaderOk(h1), p2 = gptHeaderOk(h2);
-        if (p1 == p2) return; // both fine or both gone: nothing to copy from one to the other
+        // A disk moved from GPT to MBR often keeps an old GPT copy at its end: its MBR is the table in use.
+        if (!p1 && !p2 || ordinaryMbr(img)) return;
+        if (needsProtectiveMbr(img)) addWrite(Lang.t("Réécrire le MBR de protection (secteur 0)"),
+                Lang.t("secteur 0 effacé : MBR de protection standard d'un disque GPT"), 0, protectiveMbr());
+        if (p1 && p2) return; // nothing to copy from one to the other
         byte[] good = p1 ? h1 : h2;
         long table = Bin.u64(good, 72);
         int count = (int) Bin.u32(good, 80), esz = (int) Bin.u32(good, 84);
@@ -181,14 +185,15 @@ final class Repair {
             Bin.p64(ph, 32, last);
             Bin.p64(ph, 72, 2);
             gptHeaderCrc(ph);
-            if (needsProtectiveMbr(img)) addWrite(Lang.t("Réécrire le MBR de protection (secteur 0)"),
-                    Lang.t("secteur 0 effacé : MBR de protection standard d'un disque GPT"), 0, protectiveMbr());
             addWrite(Lang.t("Réécrire l'en-tête GPT principal (secteur 1)"),
                     Lang.t("recopié depuis la copie de secours de la fin du disque"), sector, ph);
             addWrite(Lang.t("Réécrire la table GPT principale (secteur 2)"),
                     count + Lang.t(" entrées recopiées depuis la copie de secours"), 2L * sector, entries);
         } else {
             long be = last - entrySectors;
+            // In an image shorter than its disk, a partition reaches the end: the copy would overwrite its contents.
+            for (int i = 0; i < count; i++)
+                if (Bin.u64(entries, i * esz) != 0 && Bin.u64(entries, i * esz + 40) >= be) return;
             byte[] bh = Arrays.copyOf(h1, 512);
             Bin.p64(bh, 24, last);
             Bin.p64(bh, 32, 1);
@@ -246,7 +251,13 @@ final class Repair {
         int entrySize = 128, count = 128;
         long entrySectors = ((long) count * entrySize + sector - 1) / sector;
         long last = diskSize / sector - 1;
-        long firstUsable = 2 + entrySectors, lastUsable = last - 1 - entrySectors;
+        long firstUsable = 2 + entrySectors;
+        boolean roomAtEnd = true;
+        for (Volume v : parts) {
+            if (v.startByte < firstUsable * sector) return; // the table would overwrite the start of this partition
+            if (v.startByte + v.sizeBytes > (last - entrySectors) * sector) roomAtEnd = false;
+        }
+        long lastUsable = roomAtEnd ? last - 1 - entrySectors : last;
         byte[] entries = new byte[count * entrySize];
         for (int i = 0; i < parts.size() && i < count; i++) {
             Volume v = parts.get(i);
@@ -267,6 +278,7 @@ final class Repair {
         addWrite(Lang.t("Reconstruire la table de partitions GPT"),
                 parts.size() + Lang.t(" partition(s) retrouvée(s) écrites dans une nouvelle table GPT"), sector, ph);
         addWrite(Lang.t("Écrire la table GPT principale (secteur 2)"), count + Lang.t(" entrées"), 2L * sector, entries);
+        if (!roomAtEnd) return; // the last partition reaches the end of the disk: no backup copy over its contents
         addWrite(Lang.t("Écrire la table GPT de secours (fin du disque)"), count + Lang.t(" entrées"), (last - entrySectors) * sector, entries);
         addWrite(Lang.t("Écrire l'en-tête GPT de secours (dernier secteur)"), "", last * sector, bh);
     }
@@ -703,6 +715,19 @@ final class Repair {
         if (3L * sector <= diskSize && gptHeaderOk(img.read(sector, 512))) return true;
         long last = diskSize / sector - 1;
         return last > 1 && gptHeaderOk(img.read(last * sector, 512));
+    }
+
+    /** True if sector 0 holds partitions of its own, with no GPT protection entry. */
+    private static boolean ordinaryMbr(DiskImage img) throws IOException {
+        byte[] mbr = img.read(0, 512);
+        if (Bin.u16(mbr, 510) != 0xAA55) return false;
+        boolean used = false;
+        for (int i = 0; i < 4; i++) {
+            int type = Bin.u8(mbr, 446 + 16 * i + 4);
+            if (type == 0xEE) return false;
+            if (type != 0 && Bin.u32(mbr, 446 + 16 * i + 12) != 0) used = true;
+        }
+        return used;
     }
 
     private boolean needsProtectiveMbr(DiskImage img) throws IOException {

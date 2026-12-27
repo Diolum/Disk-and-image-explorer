@@ -142,6 +142,8 @@ final class ApfsFs extends FileSystem {
             }
         }
 
+    @Override boolean parallel() { return true; }
+
         @Override public String typeName() { return Lang.t("APFS chiffré"); }
 
         @Override public List<String[]> info() {
@@ -457,23 +459,25 @@ final class ApfsFs extends FileSystem {
             byte[] x = xattr(i.id, "com.apple.decmpfs");
             if (Decmpfs.valid(x)) {
                 final Stream rs = rsrcStream(i.id);
-                out.write(Decmpfs.decode(x, rs == null ? null : new Decmpfs.Rsrc() {
+                Decmpfs.copy(x, rs == null ? null : new Decmpfs.Rsrc() {
                     @Override public byte[] read(long pos, int len) throws IOException {
                         byte[] b = new byte[len];
                         rs.read(pos, b, 0, len);
                         return b;
                     }
-                }, Math.min(max, Integer.MAX_VALUE - 16)));
+                }, out, max);
                 return;
             }
         }
         Stream s = new Stream(i.dstream);
         long left = Math.min(i.size, max), pos = 0;
-        byte[] buf = new byte[1 << 20];
+        byte[] buf = buffer(left);
         while (left > 0) {
             int k = (int) Math.min(buf.length, left);
-            s.read(pos, buf, 0, k);
-            out.write(buf, 0, k);
+            if (!before(out, k)) {
+                s.read(pos, buf, 0, k);
+                out.write(buf, 0, k);
+            }
             pos += k;
             left -= k;
         }

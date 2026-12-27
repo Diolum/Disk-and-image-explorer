@@ -62,8 +62,9 @@ public abstract class DiskImage implements Closeable {
             r.close();
         }
         String magic = Bin.latin1(head, 0, 4);
-        if (magic.equals("KDMV")) return new Vmdk.Sparse(f);
-        if (magic.equals("COWD")) throw new IOException(Lang.t("Format VMDK ESX (COWD) non pris en charge."));
+        if (magic.equals("KDMV")) return Vmdk.Sparse.open(f, 0);
+        if (magic.equals("COWD")) return new Vmdk.Cowd(f);
+        if (Bin.u32(head, 0) == 0xCAFEBABEL && head8(f) == 0xCAFEBABEL) return new Vmdk.SeSparse(f);
         if (f.length() < (1 << 20) && Vmdk.isDescriptor(f)) return Vmdk.openDescriptor(f);
         DiskImage v = VirtualDisks.open(f, 0);
         if (v != null) return v;
@@ -78,12 +79,50 @@ public abstract class DiskImage implements Closeable {
             if (o != null) return o;
             throw new IOException(Lang.t("Aucun disque VMDK trouvé dans l'archive OVA."));
         }
+        DiskImage unpacked = Unpack.probe(f);
+        if (unpacked != null) return unpacked;
         return new Raw(f, 0, f.length());
+    }
+
+    private static long head8(File f) throws IOException {
+        RandomAccessFile r = new RandomAccessFile(f, "r");
+        try {
+            byte[] b = new byte[8];
+            if (r.length() >= 512) r.readFully(b);
+            return Bin.u64(b, 0);
+        } finally {
+            r.close();
+        }
+    }
+
+    /**
+     * Reads what can be read: an area refused in one go is read again in 64 KB pieces, and only the pieces that stay
+     * unreadable (damaged sectors) are zeroed. Returns how many there are.
+     */
+    final int readTolerant(long pos, byte[] buf, int off, int len) throws IOException {
+        try {
+            read(pos, buf, off, len);
+            return 0;
+        } catch (IOException e) {
+            if (e instanceof Extractor.Cancelled) throw e;
+        }
+        int bad = 0;
+        for (int p = 0; p < len; p += 65536) {
+            int n = Math.min(65536, len - p);
+            try {
+                read(pos + p, buf, off + p, n);
+            } catch (IOException e) {
+                if (e instanceof Extractor.Cancelled) throw e;
+                Arrays.fill(buf, off + p, off + p + n, (byte) 0);
+                bad++;
+            }
+        }
+        return bad;
     }
 
     /** Raw image: the file is the disk, sector after sector. */
     static final class Raw extends DiskImage {
-        private final RandomAccessFile raf;
+        private final Handles in;
         private final long offset, size;
         private final String name;
         private final File file;
@@ -91,9 +130,9 @@ public abstract class DiskImage implements Closeable {
 
         Raw(File f, long offset, long size) throws IOException {
             file = f;
-            raf = new RandomAccessFile(f, "r");
+            in = new Handles(f);
             this.offset = offset;
-            this.size = Math.max(0, Math.min(size, raf.length() - offset));
+            this.size = Math.max(0, Math.min(size, f.length() - offset));
             name = f.getName();
         }
 
@@ -101,12 +140,9 @@ public abstract class DiskImage implements Closeable {
 
         @Override public String description() { return name + Lang.t(" (image brute, ") + Bin.size(size) + ")"; }
 
-        @Override public synchronized void read(long pos, byte[] buf, int off, int len) throws IOException {
+        @Override public void read(long pos, byte[] buf, int off, int len) throws IOException {
             int n = pos >= size || pos < 0 ? 0 : (int) Math.min(len, size - pos);
-            if (n > 0) {
-                raf.seek(offset + pos);
-                raf.readFully(buf, off, n);
-            }
+            if (n > 0) in.read(offset + pos, buf, off, n);
             if (n < len) Arrays.fill(buf, off + n, off + len, (byte) 0);
         }
 
@@ -122,7 +158,7 @@ public abstract class DiskImage implements Closeable {
         @Override public void flush() throws IOException { if (rw != null) rw.getFD().sync(); }
 
         @Override public void close() throws IOException {
-            raf.close();
+            in.close();
             if (rw != null) rw.close();
         }
     }
@@ -144,9 +180,15 @@ public abstract class DiskImage implements Closeable {
         @Override public void close() { }
     }
 
-    /** A small cache in 64 KB slices, for the many small reads (inodes, directories). */
+    /**
+     * A cache in 64 KB slices, for the many small reads (inodes, directories, small files). When reads follow one
+     * another, several slices are read ahead in one go. The lock covers the list of slices only, not the reads: several
+     * threads can read the image at the same time.
+     */
     static final class Cached extends DiskImage {
-        private static final int CHUNK = 1 << 16, MAX = 512;
+        private static final int CHUNK = 1 << 16, AHEAD = 8;
+        /** Slices kept: 32 MB, more when Java has plenty of memory. */
+        private static final int MAX = (int) Math.max(512, Math.min(2048, Runtime.getRuntime().maxMemory() / 32 / CHUNK));
         private final DiskImage src;
         private final LinkedHashMap<Long, byte[]> cache = new LinkedHashMap<Long, byte[]>(64, 0.75f, true) {
             private static final long serialVersionUID = 1L;
@@ -160,7 +202,40 @@ public abstract class DiskImage implements Closeable {
 
         @Override public String description() { return src.description(); }
 
-        @Override public synchronized void read(long pos, byte[] buf, int off, int len) throws IOException {
+        private byte[] slice(long idx) throws IOException {
+            int n = 1;
+            synchronized (cache) {
+                byte[] c = cache.get(idx);
+                if (c != null) return c;
+                // The slice just before is there: the reading is moving forward, take the following ones with it.
+                if (idx > 0 && cache.containsKey(idx - 1))
+                    while (n < AHEAD && (idx + n) * CHUNK < src.size() && !cache.containsKey(idx + n)) n++;
+            }
+            byte[] first = null;
+            byte[] all = null;
+            if (n > 1) {
+                all = new byte[n * CHUNK];
+                try {
+                    src.read(idx * CHUNK, all, 0, all.length);
+                } catch (IOException e) {
+                    // An unreadable sector among the slices ahead must not spoil the one that was asked.
+                    all = null;
+                    n = 1;
+                }
+            }
+            for (int i = 0; i < n; i++) {
+                byte[] c = new byte[CHUNK];
+                if (all != null) System.arraycopy(all, i * CHUNK, c, 0, CHUNK);
+                else src.read(idx * CHUNK, c, 0, CHUNK);
+                if (i == 0) first = c;
+                synchronized (cache) {
+                    cache.put(idx + i, c);
+                }
+            }
+            return first;
+        }
+
+        @Override public void read(long pos, byte[] buf, int off, int len) throws IOException {
             if (len >= 4 * CHUNK) {
                 src.read(pos, buf, off, len);
                 return;
@@ -168,13 +243,7 @@ public abstract class DiskImage implements Closeable {
             while (len > 0) {
                 long idx = pos / CHUNK;
                 int o = (int) (pos % CHUNK), n = Math.min(len, CHUNK - o);
-                byte[] c = cache.get(idx);
-                if (c == null) {
-                    c = new byte[CHUNK];
-                    src.read(idx * CHUNK, c, 0, CHUNK);
-                    cache.put(idx, c);
-                }
-                System.arraycopy(c, o, buf, off, n);
+                System.arraycopy(slice(idx), o, buf, off, n);
                 pos += n;
                 off += n;
                 len -= n;
@@ -194,6 +263,8 @@ public abstract class DiskImage implements Closeable {
         private final java.util.TreeMap<Long, Long> dirty = new java.util.TreeMap<Long, Long>();
         private RandomAccessFile tmp;
         private File tmpFile;
+        /** False as long as nothing was changed: reads then go straight to the image, without waiting for one another. */
+        private volatile boolean changed;
 
         Overlay(DiskImage src) { this.src = src; }
 
@@ -208,11 +279,12 @@ public abstract class DiskImage implements Closeable {
         /** Size of the pending changes, in bytes. */
         public synchronized long pendingBytes() { return (long) dirty.size() * CHUNK; }
 
-        @Override public synchronized void read(long pos, byte[] buf, int off, int len) throws IOException {
-            if (dirty.isEmpty()) {
-                src.read(pos, buf, off, len);
-                return;
-            }
+        @Override public void read(long pos, byte[] buf, int off, int len) throws IOException {
+            if (changed) mixed(pos, buf, off, len);
+            else src.read(pos, buf, off, len);
+        }
+
+        private synchronized void mixed(long pos, byte[] buf, int off, int len) throws IOException {
             while (len > 0) {
                 long idx = pos / CHUNK;
                 int o = (int) (pos % CHUNK), n = Math.min(len, CHUNK - o);
@@ -233,6 +305,7 @@ public abstract class DiskImage implements Closeable {
 
         @Override public synchronized void write(long pos, byte[] buf, int off, int len) throws IOException {
             if (pos < 0 || pos + len > size()) throw new IOException(Lang.t("écriture hors du disque"));
+            changed = true;
             if (tmp == null) {
                 tmpFile = File.createTempFile("diskimage-", ".tmp");
                 tmpFile.deleteOnExit();
@@ -261,6 +334,7 @@ public abstract class DiskImage implements Closeable {
         /** Discards all the changes. */
         public synchronized void discard() throws IOException {
             dirty.clear();
+            changed = false;
             if (tmp != null) tmp.setLength(0);
         }
 

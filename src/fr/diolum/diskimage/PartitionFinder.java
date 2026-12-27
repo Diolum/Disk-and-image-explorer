@@ -64,7 +64,7 @@ final class PartitionFinder {
     private static final int BEFORE = 2048, WINDOW = BEFORE + 0x11000;
 
     private static final int BOOT = 1, EXT = 2, EXT_BACKUP = 4, HFS = 8, XFS = 16, APFS = 32, BTRFS = 64, LVM = 128, LUKS = 256,
-            SWAP = 512, SCO = 1024, UFS1 = 2048, UFS2 = 4096, VMFS = 8192, SQUASH = 16384;
+            SWAP = 512, SCO = 1024, UFS1 = 2048, UFS2 = 4096, VMFS = 8192, SQUASH = 16384, F2FS = 1 << 15, JFS = 1 << 16, REISER = 1 << 17;
 
     private final Disk disk;
     private final DiskImage img;
@@ -99,7 +99,7 @@ final class PartitionFinder {
     }
 
     /** Searches the disk for lost partitions. deep: looks at every sector. */
-    static List<Hit> search(Disk disk, boolean deep, Monitor monitor) {
+    static List<Hit> search(Disk disk, boolean deep, Monitor monitor) throws IOException {
         PartitionFinder f = new PartitionFinder(disk, monitor);
         if (deep) f.deepScan();
         else f.quickScan();
@@ -160,27 +160,22 @@ final class PartitionFinder {
     }
 
     /** Reads len bytes at pos; anything past the disk or that cannot be read (a bad sector) is zeroed. */
-    private void fill(long pos, byte[] buf, int len) {
+    private void fill(long pos, byte[] buf, int len) throws IOException {
         Arrays.fill(buf, 0, len, (byte) 0);
         long from = Math.max(pos, 0), to = Math.min(pos + len, size);
-        if (to <= from) return;
+        if (to > from) unreadable += img.readTolerant(from, buf, (int) (from - pos), (int) (to - from));
+    }
+
+    private void deepScan() throws IOException {
+        ReadAhead ahead = new ReadAhead();
         try {
-            img.read(from, buf, (int) (from - pos), (int) (to - from));
-        } catch (IOException e) {
-            // Damaged area: retry in 64 KB pieces to lose only the unreadable piece.
-            for (long p = from; p < to; p += 65536) {
-                int n = (int) Math.min(65536, to - p);
-                try {
-                    img.read(p, buf, (int) (p - pos), n);
-                } catch (IOException e2) {
-                    Arrays.fill(buf, (int) (p - pos), (int) (p - pos) + n, (byte) 0);
-                    unreadable++;
-                }
-            }
+            deepScan(ahead);
+        } finally {
+            ahead.close();
         }
     }
 
-    private void deepScan() {
+    private void deepScan(ReadAhead ahead) throws IOException {
         byte[] buf = new byte[CHUNK + LOOK];
         long pos = 0;
         while (pos < size && !stop()) {
@@ -191,7 +186,9 @@ final class PartitionFinder {
             }
             int n = (int) Math.min(CHUNK, Math.min(limit(pos), size) - pos);
             n = Math.max(SECTOR, n / SECTOR * SECTOR);
-            fill(pos, buf, n + LOOK);
+            int len = (int) Math.min(n + LOOK, size - pos);
+            unreadable += ahead.read(img, pos, buf, len, n, size);
+            Arrays.fill(buf, len, buf.length, (byte) 0);
             long next = pos + n;
             for (int o = 0; o < n; o += SECTOR) {
                 int kinds = kinds(buf, o);
@@ -210,7 +207,7 @@ final class PartitionFinder {
         lastUnreadable = unreadable;
     }
 
-    private void quickScan() {
+    private void quickScan() throws IOException {
         // Sectors where a partition usually starts, besides the multiples of 1 MB and the cylinder boundaries.
         TreeSet<Long> extra = new TreeSet<Long>(Arrays.asList(1L, 32L, 34L, 40L, 63L, 64L, 128L, 256L));
         for (Volume v : disk.volumes) {
@@ -343,6 +340,9 @@ final class PartitionFinder {
         if (u2 == 0x19540119 || u2 == 0x19015419L) k |= UFS2;
         if (Bin.u32(b, o) == 0xC001D00DL) k |= VMFS;
         if (b[o] == 'h' && eq(b, o, "hsqs")) k |= SQUASH;
+        if (Bin.u32(b, o + 1024) == 0xF2F52010L && Bin.u32(b, o + 1024 + 16) == 12) k |= F2FS;
+        if (b[o + 32768] == 'J' && eq(b, o + 32768, "JFS1")) k |= JFS;
+        if (b[o + 65536 + 52] == 'R' && eq(b, o + 65536 + 52, "ReIsEr")) k |= REISER;
         return k;
     }
 
@@ -366,7 +366,7 @@ final class PartitionFinder {
             if (h == null && (kinds & APFS) != 0) h = open(x, Bin.u64(b, o + 40) * Bin.u32(b, o + 36), "APFS", null, null);
             if (h == null && (kinds & BTRFS) != 0) h = btrfs(x, b, o);
             if (h == null && (kinds & LVM) != 0) h = lvm(x, b, o);
-            if (h == null && (kinds & LUKS) != 0) h = open(x, 0, "LUKS", null, null);
+            if (h == null && (kinds & LUKS) != 0) h = open(x, 0, "LUKS", null, null);   // its size is not written in it
             if (h == null && (kinds & SWAP) != 0) h = open(x, (Bin.u32(b, o + 1028) + 1) * 4096L, "swap Linux", null, null);
             if (h == null && (kinds & SCO) != 0) {
                 long type = Bin.u32(b, o + 512 + 0x1FC);
@@ -375,6 +375,9 @@ final class PartitionFinder {
             if (h == null && (kinds & UFS1) != 0) h = open(x, ufsBytes(b, o + 8192, false), "UFS", null, null);
             if (h == null && (kinds & UFS2) != 0) h = open(x, ufsBytes(b, o + 65536, true), "UFS2", null, null);
             if (h == null && (kinds & VMFS) != 0 && x >= 0x100000) h = open(x - 0x100000, 0, "VMFS", null, null);
+            if (h == null && (kinds & F2FS) != 0) h = open(x, Bin.u64(b, o + 1024 + 36) * 4096, "F2FS", null, null);
+            if (h == null && (kinds & JFS) != 0) h = open(x, Bin.u64(b, o + 32768 + 8) * Bin.u32(b, o + 32768 + 24), "JFS", null, null);
+            if (h == null && (kinds & REISER) != 0) h = open(x, Bin.u32(b, o + 65536) * Bin.u16(b, o + 65536 + 44), "ReiserFS", null, null);
             if (h == null && (kinds & SQUASH) != 0) h = open(x, (Bin.u64(b, o + 40) + 4095) / 4096 * 4096, "SquashFS", null, null);
             return h;
         } catch (IOException | RuntimeException e) {

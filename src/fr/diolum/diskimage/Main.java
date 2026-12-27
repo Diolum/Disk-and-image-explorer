@@ -43,7 +43,7 @@ public final class Main {
             else if (args[i].equals("--sans-verification")) verify = false;
             else if (args[i].equals("--mot-de-passe") && i + 1 < args.length) password = args[++i].toCharArray();
             else if (args[i].equals("--demander-mot-de-passe")) askPassword = true;
-            else if (args[i].equals("--cle-bek") && i + 1 < args.length) keyFile = new File(args[++i]);
+            else if ((args[i].equals("--cle-bek") || args[i].equals("--fichier-cle")) && i + 1 < args.length) keyFile = new File(args[++i]);
             else if (args[i].equals("--approfondi")) deep = lostDeep = true;
             else if (args[i].equals("--partitions-perdues")) lost = true;
             else if (args[i].equals("--confirmer") && i + 1 < args.length) confirm = args[++i];
@@ -52,6 +52,17 @@ public final class Main {
             else if (args[i].equals("--agrandir-partition")) growPartition = true;
             else a.add(args[i]);
         }
+        Unpack.progress = new Unpack.Progress() {
+            private int last;
+
+            @Override public void unpacking(String name, int thousandths, long bytes) {
+                if (thousandths / 100 == last) return;
+                last = thousandths / 100;
+                System.err.println(Lang.t("Décompression de ") + name + Lang.t(" : ") + last * 10 + " %, " + Bin.size(bytes));
+            }
+
+            @Override public boolean cancelled() { return false; }
+        };
         try {
             if (cmd.equals("info") && a.size() == 1) info(a.get(0));
             else if (cmd.equals("ls") && a.size() >= 2) ls(a.get(0), a.get(1), a.size() > 2 ? a.get(2) : "/");
@@ -59,6 +70,8 @@ public final class Main {
             else if (cmd.equals("liste") && a.size() >= 2) liste(a.get(0), a.get(1), a.size() > 2 ? a.get(2) : null);
             else if ((cmd.equals("extraire") || cmd.equals("extract")) && a.size() >= 2)
                 extract(a.get(0), a.get(1), a.size() > 2 ? a.get(2) : null, a.size() > 3 ? a.get(3) : null, noLinks);
+            else if (cmd.equals("diagnostic") && a.size() == 1) diagnostic(a.get(0));
+            else if (cmd.equals("monter") && a.size() >= 1) mount(a.get(0), a.size() > 1 ? a.get(1) : null);
             else if ((cmd.equals("verifier") || cmd.equals("check")) && a.size() >= 1)
                 verify(a.get(0), a.size() > 1 ? a.get(1) : null, md5);
             else if (cmd.equals("ajouter") && a.size() >= 4) edit(cmd, a, out, replace);
@@ -84,12 +97,12 @@ public final class Main {
 
     /** English names of the commands and options, and the French name they stand for. */
     private static final String[][] ENGLISH = {
-        { "list", "liste" }, { "extract", "extraire" }, { "verify", "verifier" }, { "recover", "recuperer" }, { "convert", "convertir" },
+        { "list", "liste" }, { "extract", "extraire" }, { "verify", "verifier" }, { "diagnose", "diagnostic" }, { "mount", "monter" }, { "recover", "recuperer" }, { "convert", "convertir" },
         { "add", "ajouter" }, { "mkdir", "nouveau-dossier" }, { "delete", "supprimer" }, { "rename", "renommer" },
         { "save-as", "enregistrer-sous" }, { "disks", "disques" }, { "tools", "outils" },
         { "--no-links", "--sans-liens" }, { "--replace", "--remplacer" }, { "--output", "--sortie" }, { "--all", "--tout" },
         { "--no-free-space", "--sans-espace-libre" }, { "--no-verify", "--sans-verification" }, { "--password", "--mot-de-passe" },
-        { "--ask-password", "--demander-mot-de-passe" }, { "--bek-key", "--cle-bek" }, { "--deep", "--approfondi" },
+        { "--ask-password", "--demander-mot-de-passe" }, { "--bek-key", "--cle-bek" }, { "--key-file", "--fichier-cle" }, { "--deep", "--approfondi" },
         { "--lost-partitions", "--partitions-perdues" },
         { "repair", "reparer" }, { "restore", "restaurer" }, { "--confirm", "--confirmer" }, { "--backup", "--sauvegarde" },
         { "grow", "agrandir" }, { "--size", "--taille" }, { "--grow-partition", "--agrandir-partition" },
@@ -173,7 +186,7 @@ public final class Main {
 
     /** Unlocks the encrypted volumes of the disk with the password given as an option or asked for at the keyboard. */
     private static void unlock(Disk d) {
-        for (Volume v : d.volumes) {
+        for (Volume v : new ArrayList<Volume>(d.volumes)) {
             if (!Disk.locked(v)) continue;
             if (keyFile != null && Disk.offersKeyFile(v)) {
                 try {
@@ -330,6 +343,55 @@ public final class Main {
         System.out.println(Lang.t("Restauration terminée depuis ") + file);
     }
 
+    /** What is on a disk, what is wrong with it, and what to do about it. */
+    private static void diagnostic(String image) throws IOException {
+        Disk d = open(image);
+        try {
+            System.out.println(Lang.t("Image : ") + d.image.description());
+            System.out.print(Diagnostic.text(Diagnostic.run(d, null)));
+        } finally {
+            d.close();
+        }
+    }
+
+    /** Mounts the disk, or one partition, in read-only mode; it stays mounted until Enter is pressed. */
+    private static void mount(String image, String part) throws IOException {
+        Disk d = open(image);
+        try {
+            List<Volume> l = MountTree.mountable(d);
+            if (part != null) {
+                Volume v = d.volume(part);
+                if (v == null) throw new IOException(Lang.t("Partition inconnue : ") + part);
+                if (v.fs == null || Disk.locked(v)) throw new IOException(Lang.t("Aucune partition lisible à monter."));
+                l = java.util.Collections.singletonList(v);
+            }
+            final Object end = new Object();
+            Mount m = new Mount(d, l, new Runnable() {
+                @Override public void run() {
+                    System.out.println(Lang.t("Disque démonté."));
+                    System.exit(0);
+                }
+            });
+            try {
+                System.out.println(Lang.t("Disque monté en lecture seule : ") + m.place());
+                if (PhysicalDisks.WINDOWS && Mount.windowsLimit() < Mount.WINDOWS_MOST)
+                    System.out.println(Lang.t("Windows y refuse les fichiers de plus de ") + Bin.size(Mount.windowsLimit()) + Lang.t(" (la fenêtre du programme propose de lever cette limite)."));
+                System.out.println(Lang.t("Appuyer sur Entrée pour le démonter."));
+                // Started without a keyboard, it stays mounted until the program is stopped.
+                if (System.in.read() < 0)
+                    synchronized (end) {
+                        end.wait();
+                    }
+            } catch (InterruptedException e) {
+                // stopped: unmounted just below
+            } finally {
+                m.close();
+            }
+        } finally {
+            d.close();
+        }
+    }
+
     /** Deleted-file search: free areas (or the whole disk with --tout, or one partition), copied to a folder. */
     private static void recover(String image, String outDir, String part, boolean all) throws IOException {
         Disk d = open(image);
@@ -345,14 +407,29 @@ public final class Main {
             zones = Carver.freeZones(d, notes);
         }
         for (String n : notes) System.out.println(n);
+        long t = System.currentTimeMillis();
+        File dir = new File(outDir);
+        // First the files the file systems still describe, with their names; then the others, recognized by their contents.
+        java.util.Map<DiskImage, List<Deleted.Item>> named = new java.util.IdentityHashMap<DiskImage, List<Deleted.Item>>();
+        for (Volume v : d.volumes) {
+            if ((part != null && v != d.volume(part)) || !Deleted.supported(v)) continue;
+            List<Deleted.Item> found = Deleted.search(v.fs, null);
+            if (found.isEmpty()) continue;
+            named.put(v.fs.freeImage(), found);
+            Volume w = new Volume(-1, 0, 0, new Deleted.Fs(found, v.name), "", v.name + "_" + Lang.t("avec leur nom"));
+            Extractor x = new Extractor(d, new Console());
+            x.extractEntries(w, w.fs.list(w.fs.root()), new File(dir, w.name));
+            System.out.println(v.name + Lang.t(" : ") + found.size() + Lang.t(" fichiers effacés retrouvés avec leur nom, dont ") + ((Deleted.Fs) w.fs).whole()
+                    + Lang.t(" a priori intacts"));
+        }
         java.util.Set<String> fam = new java.util.HashSet<String>();
         for (String[] f : Carver.FAMILIES) fam.add(f[0]);
         Carver c = new Carver(fam);
-        long t = System.currentTimeMillis();
         c.scan(zones, null);
-        File dir = new File(outDir);
         int n = 0;
-        for (Carver.Found f : c.results()) {
+        List<Carver.Found> others = c.results();
+        for (java.util.Map.Entry<DiskImage, List<Deleted.Item>> e : named.entrySet()) others = Deleted.unnamed(others, e.getValue(), e.getKey());
+        for (Carver.Found f : others) {
             File sub = new File(dir, f.ext);
             sub.mkdirs();
             java.io.OutputStream o = new java.io.BufferedOutputStream(new java.io.FileOutputStream(new File(sub, f.name())));
@@ -369,6 +446,7 @@ public final class Main {
             System.out.println(f.ext + "\t" + f.offset + "\t" + f.size + "\t" + f.name());
             n++;
         }
+        if (c.unreadable > 0) System.out.println(c.unreadable + Lang.t(" zones illisibles ignorées"));
         System.out.println(n + Lang.t(" fichiers retrouvés en ") + (System.currentTimeMillis() - t) / 1000 + " s");
     }
 
@@ -381,12 +459,14 @@ public final class Main {
     private static void usage() {
         System.out.println(NAME + " " + VERSION + " (diolum.fr)");
         System.out.println(Lang.t("Explore, extrait et modifie les images de disque : disques virtuels (VMDK, OVA, VDI, VHD, VHDX,"));
-        System.out.println(Lang.t("QCOW2, Parallels), images Apple (DMG, sparseimage, sparsebundle), EnCase (E01), images brutes,"));
-        System.out.println(Lang.t("CD et DVD (ISO, NRG, BIN/CUE), et les disques de l'ordinateur (droits d'administrateur)."));
+        System.out.println(Lang.t("QCOW, QED, Parallels), images Apple (DMG, sparseimage, sparsebundle, ASIF), EnCase (E01), images brutes"));
+        System.out.println(Lang.t("ou compressées (gz, xz, bz2, zst, zip), CD et DVD (ISO, NRG, BIN/CUE), et les disques de l'ordinateur"));
+        System.out.println(Lang.t("(droits d'administrateur)."));
         System.out.println();
         System.out.println(Lang.t("  java -jar DiskImageExplorer.jar                              interface graphique"));
         System.out.println(Lang.t("  java -jar DiskImageExplorer.jar image [partition:/chemin]    interface graphique, image ouverte"));
-        System.out.println(Lang.t("  java -jar DiskImageExplorer.jar info image                   partitions trouvées"));
+        System.out.println(Lang.t("  java -jar DiskImageExplorer.jar info image                   partitions et systèmes trouvés"));
+        System.out.println(Lang.t("  java -jar DiskImageExplorer.jar diagnostic image             problèmes du disque et ce qui peut être fait"));
         System.out.println(Lang.t("  java -jar DiskImageExplorer.jar ls image partition [chemin]  contenu d'un dossier"));
         System.out.println(Lang.t("  java -jar DiskImageExplorer.jar cat image partition chemin   contenu d'un fichier"));
         System.out.println(Lang.t("  java -jar DiskImageExplorer.jar liste image partition [fichier.csv]"));
@@ -394,8 +474,10 @@ public final class Main {
         System.out.println(Lang.t("  java -jar DiskImageExplorer.jar extraire image dossier [partition [chemin]] [--sans-liens]"));
         System.out.println(Lang.t("                                                             extraction (tout par défaut)"));
         System.out.println(Lang.t("  java -jar DiskImageExplorer.jar verifier image [partition]   relit tous les fichiers sans rien écrire"));
+        System.out.println(Lang.t("  java -jar DiskImageExplorer.jar monter image [partition]     voir le disque dans le Finder ou l'Explorateur"));
         System.out.println(Lang.t("  java -jar DiskImageExplorer.jar recuperer image dossier [partition] [--tout]"));
-        System.out.println(Lang.t("                                                             fichiers effacés retrouvés dans les zones libres"));
+        System.out.println(Lang.t("                                                             fichiers effacés : avec leur nom (NTFS, FAT, exFAT),"));
+        System.out.println(Lang.t("                                                             puis d'après leur contenu dans les zones libres"));
         System.out.println(Lang.t("  java -jar DiskImageExplorer.jar partitions image [--approfondi]"));
         System.out.println(Lang.t("                                                             partitions perdues (supprimées, table effacée ou"));
         System.out.println(Lang.t("                                                             endommagée) ; --partitions-perdues les ajoute aux"));
@@ -404,8 +486,8 @@ public final class Main {
         System.out.println(Lang.t("                           [--sans-espace-libre] [--sans-verification]"));
         System.out.println(Lang.t("                                                             image d'un disque ou d'une partition, ou conversion"));
         System.out.println(Lang.t("                                                             d'une image (format d'après l'extension)"));
-        System.out.println(Lang.t("  --demander-mot-de-passe, --mot-de-passe MOTDEPASSE ou --cle-bek FICHIER, ajouté à une commande :"));
-        System.out.println(Lang.t("                                                             déverrouille les volumes BitLocker et APFS chiffrés"));
+        System.out.println(Lang.t("  --demander-mot-de-passe, --mot-de-passe MOTDEPASSE ou --fichier-cle FICHIER, ajouté à une commande :"));
+        System.out.println(Lang.t("                                                             déverrouille les volumes BitLocker, LUKS et APFS chiffrés"));
         System.out.println(Lang.t("                                                             (mot de passe ou clé de récupération de 48 chiffres)"));
         System.out.println(Lang.t("  java -jar DiskImageExplorer.jar disques                      disques de l'ordinateur (à ouvrir comme une image :"));
         System.out.println("                                                             /dev/rdisk2, \\\\.\\PhysicalDrive1, /dev/sdb)");
@@ -452,6 +534,13 @@ public final class Main {
             for (Volume v : d.volumes) {
                 System.out.println(String.format("%-4s %-8s %-32s %10s  %-20s %s", v.index >= 0 ? String.valueOf(v.index) : "",
                         v.name, v.kind, Bin.size(v.sizeBytes), v.where(), v.fs == null ? "" : v.fs.state()));
+            }
+            boolean first = true;
+            for (Volume v : d.volumes) {
+                if (v.system == null) continue;
+                if (first) System.out.println();
+                first = false;
+                System.out.println(v.name + Lang.t(" : ") + v.system);
             }
         } finally {
             d.close();
@@ -562,7 +651,13 @@ public final class Main {
             for (Volume v : d.volumes) {
                 if (!v.readable() || (part != null && d.volume(part) != v)) continue;
                 long[] n = new long[3];
-                verifyDir(v.fs, v.fs.root(), md5, n);
+                Ordered work = new Ordered(d.isDevice() || !v.fs.parallel() ? 1 : Ordered.threads());
+                try {
+                    verifyDir(v.fs, v.fs.root(), md5, n, work);
+                    work.finish();
+                } finally {
+                    work.close();
+                }
                 System.err.println(v.name + Lang.t(" : ") + n[0] + Lang.t(" fichiers, ") + Bin.size(n[1]) + ", " + n[2] + Lang.t(" erreurs"));
                 files += n[0];
                 bytes += n[1];
@@ -575,45 +670,70 @@ public final class Main {
         }
     }
 
-    private static void verifyDir(FileSystem fs, Entry dir, boolean md5, long[] n) {
+    /** What reading a file gave: its size, its MD5 hash if asked, or the error. */
+    private static final class Read {
+        long bytes;
+        String md5, error;
+    }
+
+    private static Read read(FileSystem fs, Entry e, boolean md5) {
+        final Read r = new Read();
+        try {
+            final MessageDigest md = md5 ? MessageDigest.getInstance("MD5") : null;
+            fs.copy(e, new OutputStream() {
+                @Override public void write(int b) {
+                    if (md != null) md.update((byte) b);
+                    r.bytes++;
+                }
+
+                @Override public void write(byte[] b, int off, int len) {
+                    if (md != null) md.update(b, off, len);
+                    r.bytes += len;
+                }
+            }, Long.MAX_VALUE);
+            if (r.bytes != e.size) throw new IOException(Lang.t("taille lue ") + r.bytes + Lang.t(" au lieu de ") + e.size);
+            if (md != null) {
+                StringBuilder h = new StringBuilder();
+                for (byte x : md.digest()) h.append(Character.forDigit(x >> 4 & 15, 16)).append(Character.forDigit(x & 15, 16));
+                r.md5 = h.toString();
+            }
+        } catch (Exception ex) {
+            r.error = ex.getMessage() == null ? ex.toString() : ex.getMessage();
+        }
+        return r;
+    }
+
+    private static void verifyDir(final FileSystem fs, final Entry dir, final boolean md5, final long[] n, Ordered work) throws IOException {
         List<Entry> list;
         try {
             list = fs.list(dir);
-        } catch (IOException ex) {
-            n[2]++;
-            System.err.println(Lang.t("Erreur : ") + dir.path + Lang.t(" : ") + ex.getMessage());
+        } catch (final IOException ex) {
+            work.then(new Ordered.Step<Void>() {
+                @Override public void run(Void v) {
+                    n[2]++;
+                    System.err.println(Lang.t("Erreur : ") + dir.path + Lang.t(" : ") + ex.getMessage());
+                }
+            });
             return;
         }
-        for (Entry e : list) {
+        for (final Entry e : list) {
             if (e.isDir()) {
-                verifyDir(fs, e, md5, n);
+                verifyDir(fs, e, md5, n, work);
             } else if (e.isFile()) {
-                try {
-                    final MessageDigest md = MessageDigest.getInstance("MD5");
-                    final long[] count = { 0 };
-                    fs.copy(e, new OutputStream() {
-                        @Override public void write(int b) {
-                            md.update((byte) b);
-                            count[0]++;
+                work.add(new java.util.concurrent.Callable<Read>() {
+                    @Override public Read call() { return read(fs, e, md5); }
+                }, new Ordered.Step<Read>() {
+                    @Override public void run(Read r) {
+                        if (r.error != null) {
+                            n[2]++;
+                            System.err.println(Lang.t("Erreur : ") + e.path + Lang.t(" : ") + r.error);
+                            return;
                         }
-
-                        @Override public void write(byte[] b, int off, int len) {
-                            md.update(b, off, len);
-                            count[0] += len;
-                        }
-                    }, Long.MAX_VALUE);
-                    if (count[0] != e.size) throw new IOException(Lang.t("taille lue ") + count[0] + Lang.t(" au lieu de ") + e.size);
-                    n[0]++;
-                    n[1] += count[0];
-                    if (md5) {
-                        StringBuilder h = new StringBuilder();
-                        for (byte x : md.digest()) h.append(String.format("%02x", x & 0xFF));
-                        System.out.println(h + "  " + e.path);
+                        n[0]++;
+                        n[1] += r.bytes;
+                        if (r.md5 != null) System.out.println(r.md5 + "  " + e.path);
                     }
-                } catch (Exception ex) {
-                    n[2]++;
-                    System.err.println(Lang.t("Erreur : ") + e.path + Lang.t(" : ") + ex.getMessage());
-                }
+                });
             }
         }
     }
@@ -626,7 +746,7 @@ public final class Main {
                 if (d.editRefusal() != null) throw new IOException(d.editRefusal());
                 Volume v = volume(d, a.get(1));
                 FileSystem fs = v.fs;
-                if (fs.editRefusal() != null) throw new IOException(fs.editRefusal());
+                if (d.editRefusal(v) != null) throw new IOException(d.editRefusal(v));
                 String path = a.get(2);
                 if (cmd.equals("ajouter")) {
                     Disk.Target t = find(d, v, path);

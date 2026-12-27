@@ -53,6 +53,8 @@ final class Carver {
     volatile String activity;
     private Progress progress;
     private long reportDone, reportTotal, lastPing;
+    /** Pieces of 64 KB that could not be read during the last scan (damaged sectors). */
+    int unreadable;
 
     /** An area to scan: image, start and length in bytes. */
     static final class Zone {
@@ -97,15 +99,27 @@ final class Carver {
 
     /** Scans the areas; can be interrupted (the files already found are kept). */
     void scan(List<Zone> zones, Progress p) throws IOException {
-        long total = 0, done = 0;
+        unreadable = 0;
+        long total = 0;
         for (Zone z : zones) total += z.length;
         progress = p;
         reportTotal = total;
         final int main = 4 << 20;
         byte[] buf = new byte[main + LOOK];
-        long lastReport = 0;
         boolean dmg = families.contains("diskimages");
         java.util.Map<DiskImage, Src> sources = new java.util.IdentityHashMap<DiskImage, Src>();
+        ReadAhead ahead = new ReadAhead();
+        try {
+            scan(zones, p, total, main, buf, dmg, sources, ahead);
+        } finally {
+            ahead.close();
+        }
+        if (p != null && !p.cancelled()) p.update(total, total, found.size());
+    }
+
+    private void scan(List<Zone> zones, Progress p, long total, int main, byte[] buf, boolean dmg, java.util.Map<DiskImage, Src> sources,
+            ReadAhead ahead) throws IOException {
+        long done = 0, lastReport = 0;
         for (Zone z : zones) {
             Src src = sources.get(z.img);
             if (src == null) sources.put(z.img, src = new Src(z.img, this));
@@ -115,7 +129,7 @@ final class Carver {
                 if (p != null && p.cancelled()) return;
                 int n = (int) Math.min(main, end - pos);
                 int look = (int) Math.max(0, Math.min(LOOK, z.img.size() - (pos + n)));
-                z.img.read(pos, buf, 0, n + look);
+                unreadable += ahead.read(z.img, pos, buf, n + look, n, end);
                 java.util.Arrays.fill(buf, n + look, n + LOOK, (byte) 0);
                 if (dmg) koly(z.img, src, buf, n, pos);
                 for (int o = 0; o < n; o += SECTOR) {
@@ -152,13 +166,18 @@ final class Carver {
                 }
                 pos += n;
                 done += n;
+                // Inside a large file that was just found, there is nothing left to look for: go straight to its end.
+                if (Math.min(skipTo, end) - pos > main) {
+                    long jump = (Math.min(skipTo, end) - pos) / SECTOR * SECTOR;
+                    pos += jump;
+                    done += jump;
+                }
                 if (p != null && done - lastReport > (16 << 20)) {
                     p.update(done, total, found.size());
                     lastReport = done;
                 }
             }
         }
-        if (p != null) p.update(total, total, found.size());
     }
 
     /**
@@ -210,6 +229,22 @@ final class Carver {
     }
 
     /** Likely type of a file that would start at b[o] (start of a sector), or null. */
+    private static Carver anyType;
+
+    /** True when this sector looks like the start of a file of a known type. */
+    static synchronized boolean known(byte[] sector) {
+        if (anyType == null) {
+            java.util.Set<String> all = new java.util.HashSet<String>();
+            for (String[] f : FAMILIES) all.add(f[0]);
+            anyType = new Carver(all);
+        }
+        try {
+            return anyType.signature(java.util.Arrays.copyOf(sector, sector.length + LOOK), 0) != null;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     private String signature(byte[] b, int o) {
         boolean img = families.contains("images"), doc = families.contains("documents"), arc = families.contains("archives"),
                 med = families.contains("media"), db = families.contains("databases"), raw = families.contains("raw"),

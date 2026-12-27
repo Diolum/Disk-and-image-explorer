@@ -328,6 +328,8 @@ final class HfsFs extends FileSystem {
         boolean compressed;
     }
 
+    @Override boolean parallel() { return true; }
+
     @Override public String typeName() { return plus ? (hfsx ? "HFSX" : "HFS+") : "HFS"; }
 
     @Override public Entry root() throws IOException {
@@ -392,7 +394,7 @@ final class HfsFs extends FileSystem {
         long size = n.data.size;
         if (n.compressed) size = compressedSize(n);
         if (kind == 0xA000) {
-            byte[] t = n.compressed ? decmpfs(n, 4096) : readFork(n.data, 0, (int) Math.min(n.data.size, 4096));
+            byte[] t = n.compressed ? Decmpfs.decode(xattr(n.id, "com.apple.decmpfs"), resourceOf(n), 4096) : readFork(n.data, 0, (int) Math.min(n.data.size, 4096));
             return new Entry(this, name, dir.childPath(name), 'l', t.length, mtime, mode & 07777, uid, gid, 1, n.id,
                     new String(t, StandardCharsets.UTF_8), -1, n);
         }
@@ -477,10 +479,10 @@ final class HfsFs extends FileSystem {
     }
 
     /** Contents of a file compressed by macOS. */
-    private byte[] decmpfs(final Node n, long max) throws IOException {
-        return Decmpfs.decode(xattr(n.id, "com.apple.decmpfs"), new Decmpfs.Rsrc() {
+    private Decmpfs.Rsrc resourceOf(final Node n) {
+        return new Decmpfs.Rsrc() {
             @Override public byte[] read(long pos, int len) throws IOException { return readFork(n.rsrc, pos, len); }
-        }, max);
+        };
     }
 
     // ---------------------------------------------------------------- reading
@@ -489,17 +491,18 @@ final class HfsFs extends FileSystem {
         Node n = (Node) file.handle;
         if (n.data == null) return;
         if (n.compressed) {
-            byte[] d = decmpfs(n, Math.min(max, Integer.MAX_VALUE - 16));
-            out.write(d);
+            Decmpfs.copy(xattr(n.id, "com.apple.decmpfs"), resourceOf(n), out, max);
             return;
         }
         long left = Math.min(n.data.size, max);
-        byte[] buf = new byte[1 << 20];
+        byte[] buf = buffer(left);
         long pos = 0;
         while (left > 0) {
             int k = (int) Math.min(buf.length, left);
-            readFork(n.data, pos, buf, 0, k);
-            out.write(buf, 0, k);
+            if (!before(out, k)) {
+                readFork(n.data, pos, buf, 0, k);
+                out.write(buf, 0, k);
+            }
             pos += k;
             left -= k;
         }

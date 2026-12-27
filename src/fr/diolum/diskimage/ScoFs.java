@@ -173,6 +173,8 @@ public final class ScoFs extends FileSystem {
         }
     }
 
+    @Override boolean parallel() { return true; }
+
     @Override public String typeName() { return magic == MAGIC_HTFS ? "HTFS" : magic == MAGIC_EAFS ? "EAFS" : "System V"; }
 
     /** true if the file system was unmounted cleanly. */
@@ -280,6 +282,10 @@ public final class ScoFs extends FileSystem {
                 long bytes = Math.min(count * bsize, left[0]), done = 0;
                 while (done < bytes) {
                     int n = (int) Math.min(buf.length, bytes - done);
+                    if (before(out, n)) {
+                        done += n;
+                        continue;
+                    }
                     if (start == 0) Arrays.fill(buf, 0, n, (byte) 0);
                     else img.read(base + start * bsize + done, buf, 0, n);
                     out.write(buf, 0, n);

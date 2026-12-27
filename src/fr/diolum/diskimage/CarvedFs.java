@@ -11,7 +11,7 @@ import java.util.TreeMap;
  * Files recovered by the deleted-file search, shown as a partition: one folder per type (jpg, pdf, docx...),
  * each holding files named after their starting sector, the way PhotoRec does.
  */
-final class CarvedFs extends FileSystem {
+class CarvedFs extends FileSystem {
     private final Map<String, List<Carver.Found>> byType = new TreeMap<String, List<Carver.Found>>();
     private final int count;
     private final long total;
@@ -58,6 +58,7 @@ final class CarvedFs extends FileSystem {
         byte[] buf = new byte[1 << 20];
         for (long p = 0; p < n; p += buf.length) {
             int k = (int) Math.min(buf.length, n - p);
+            if (before(out, k)) continue;
             f.img.read(f.offset + p, buf, 0, k);
             out.write(buf, 0, k);
         }

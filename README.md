@@ -9,12 +9,14 @@ Java 8 ou plus récent, sous Windows, macOS et Linux. Le programme tient en un s
 ## Fonctions
 
 - **Explorer et extraire** : partitions et dossiers à gauche, contenu à droite, aperçu des fichiers (texte, hexadécimal, images, sons ; PDF et vidéos ouverts dans le programme de l'ordinateur), extraction d'une sélection ou de tout le disque avec son arborescence.
-- **Formats d'image** : VMDK, OVA, VDI, VHD, VHDX, QCOW2, Parallels, DMG, sparseimage, sparsebundle, E01, images brutes entières ou découpées, ISO, NRG, BIN/CUE.
-- **Tables de partitions** : MBR, GPT, Apple, BSD, Sun, SGI, Amiga, Atari, LVM2, RAID 1 Linux, conteneurs APFS, partition Unix de SCO et ses divisions.
-- **Systèmes de fichiers** : HTFS et EAFS (SCO), FAT, exFAT, NTFS, ext2/3/4, HFS, HFS+ et HFSX (Mac OS étendu, journalisé ou non), APFS, UFS, XFS, Btrfs, SquashFS, VMFS, ISO 9660, UDF.
+- **Monter en lecture seule** : le disque ouvert apparaît dans le Finder ou dans l'Explorateur, quel que soit son système de fichiers, et les autres programmes ouvrent ses fichiers directement. Rien à installer : le programme sert les fichiers à l'ordinateur par NFS (macOS) ou WebDAV (Windows).
+- **Formats d'image** : VMDK (Workstation et ESXi), OVA, VDI, VHD, VHDX, QCOW, QCOW2, QED, Parallels, DMG, sparseimage, sparsebundle, ASIF, E01, images Android « sparse », images brutes entières ou découpées, ISO, NRG, BIN/CUE. Les instantanés s'ouvrent avec leur disque parent, et une image compressée (gz, xz, bz2, zst, zip) s'ouvre directement.
+- **Tables de partitions** : MBR, GPT, Apple, BSD, Sun, SGI, Amiga, Atari, LVM2 (linéaire, bandes, miroir, volumes légers), RAID 1 Linux, conteneurs APFS, partition Unix de SCO et ses divisions.
+- **Systèmes de fichiers** : HTFS et EAFS (SCO), FAT, exFAT, NTFS, ext2/3/4, HFS, HFS+ et HFSX (Mac OS étendu, journalisé ou non), APFS, UFS, XFS, Btrfs, F2FS, JFS, ReiserFS, Minix, Amiga OFS et FFS, SquashFS, VMFS, ISO 9660, UDF. Les fichiers compressés par Windows (NTFS et « Compact OS ») et par macOS sont lus.
 - **Disques de l'ordinateur** : lecture directe d'un disque, d'une clé USB ou d'une carte mémoire, même quand le système ne sait pas ouvrir ses partitions. En exploration, extraction et édition, un disque n'est jamais modifié ; seule la fonction Réparer y écrit, à la demande et après confirmation.
-- **Volumes chiffrés** : BitLocker (mot de passe, clé de récupération de 48 chiffres, fichier `.BEK`) et APFS (mot de passe).
-- **Récupération** : recherche des fichiers effacés dans les zones libres, recherche des partitions perdues quand la table de partitions est effacée ou endommagée.
+- **Volumes chiffrés** : BitLocker (mot de passe, clé de récupération de 48 chiffres, fichier `.BEK`), LUKS 1 et 2 (mot de passe ou fichier de clé, y compris avec un groupe LVM à l'intérieur) et APFS (mot de passe).
+- **Diagnostic** : systèmes installés, partitions chiffrées ou abîmées, image incomplète, partitions perdues et nombre de fichiers effacés récupérables, avec un bouton vers la fonction qui convient à chaque cas.
+- **Récupération** : fichiers effacés avec leur nom, leur dossier et leur date sur NTFS, FAT et exFAT, puis recherche par contenu dans les zones libres ; recherche des partitions perdues quand la table de partitions est effacée ou endommagée.
 - **Réparer un disque ou une image** : réécriture de la table de partitions (MBR, GPT) et des secteurs d'amorce depuis leurs copies de secours, reconstruction d'une table effacée à partir des partitions retrouvées, et vérification du système de fichiers (fsck). Une partition affichée en RAW par Windows (NTFS, exFAT, FAT32) ou un volume Mac OS étendu à l'en-tête détruit est repéré dès l'ouverture et lu par sa copie de secours. Fonctionne sur un disque de l'ordinateur comme sur une image faite d'un disque abîmé (résultat écrit dans l'image ou dans une nouvelle image). Écriture irréversible, protégée par le démontage des partitions, une image de secours et une confirmation.
 - **Images** : copie d'un disque ou d'une partition dans un fichier VMDK, VHD, VDI ou IMG, conversion d'un format à un autre.
 - **Agrandir un disque virtuel** : un disque VDI, VMDK, VHD ou IMG trop petit est recopié en plus grand dans une nouvelle image (l'original n'est pas modifié), avec sa dernière partition agrandie jusqu'à la nouvelle fin et son système de fichiers ext2/3/4 ou NTFS agrandi par le programme lui-même, sans outil extérieur, et la copie de secours GPT déplacée.
@@ -44,6 +46,8 @@ Quelques commandes sans la fenêtre :
 
 ```
 java -jar DiskImageExplorer.jar info disque.vmdk
+java -jar DiskImageExplorer.jar diagnostic disque.vmdk
+java -jar DiskImageExplorer.jar monter disque.vmdk
 java -jar DiskImageExplorer.jar ls disque.vmdk root /etc
 java -jar DiskImageExplorer.jar extraire disque.vmdk dossier_de_sortie
 java -jar DiskImageExplorer.jar partitions cle.img --approfondi

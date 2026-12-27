@@ -36,6 +36,11 @@ public final class ExFatFs extends FileSystem {
     }
 
     private long bitmapCluster, bitmapLength;
+    private final long serial;
+
+    @Override String uuid() { return String.format("%04X-%04X", serial >>> 16, serial & 0xFFFF); }
+
+    @Override long length() { return totalBytes; }
 
     @Override public DiskImage freeImage() { return img; }
 
@@ -64,6 +69,7 @@ public final class ExFatFs extends FileSystem {
         clusterCount = Bin.u32(b, 92);
         rootCluster = Bin.u32(b, 96);
         volumeFlags = Bin.u16(b, 106);
+        serial = Bin.u32(b, 100);
         if (rootCluster < 2 || rootCluster >= clusterCount + 2) throw new IOException(Lang.t("dossier racine exFAT invalide"));
         for (byte[] e : entries(new Chain(rootCluster, 0, 0, false))) {
             if (Bin.u8(e, 0) == 0x81 && bitmapCluster == 0) {
@@ -87,6 +93,8 @@ public final class ExFatFs extends FileSystem {
             return null;
         }
     }
+
+    @Override boolean parallel() { return true; }
 
     @Override public String typeName() { return "exFAT"; }
 
@@ -112,7 +120,7 @@ public final class ExFatFs extends FileSystem {
 
     /** Copies at most len bytes of a cluster chain. */
     private void copyChain(Chain c, long len, OutputStream out) throws IOException {
-        byte[] buf = new byte[Math.max(clusterBytes, 1 << 20)];
+        byte[] buf = new byte[(int) Math.min(Math.max(clusterBytes, 1 << 20), Math.max(clusterBytes, len))];
         long cluster = c.first, done = 0, guard = clusterCount + 2;
         while (done < len) {
             if (cluster < 2 || cluster >= clusterCount + 2 || guard-- <= 0) throw new IOException(Lang.t("chaîne de clusters interrompue"));
@@ -126,8 +134,10 @@ public final class ExFatFs extends FileSystem {
                 run++;
             }
             int n = (int) Math.min(run * clusterBytes, len - done);
-            img.read(heapPos + (cluster - 2) * clusterBytes, buf, 0, n);
-            out.write(buf, 0, n);
+            if (!before(out, n)) {
+                img.read(heapPos + (cluster - 2) * clusterBytes, buf, 0, n);
+                out.write(buf, 0, n);
+            }
             done += n;
             cluster = c.contiguous ? end + 1 : next(end);
         }
@@ -205,13 +215,101 @@ public final class ExFatFs extends FileSystem {
         return l;
     }
 
+    // ---------------------------------------------------------------- deleted files
+
+    /** Goes through the folders, deleted ones included: deleting a file only changes one bit in each of its entries. */
+    @Override List<Deleted.Item> deleted(Extractor.Monitor m) throws IOException {
+        List<Deleted.Item> out = new ArrayList<Deleted.Item>();
+        deleted("", new Chain(rootCluster, 0, 0, false), false, out, new java.util.HashSet<Long>(), m, 0);
+        return out;
+    }
+
+    private void deleted(String path, Chain dir, boolean gone, List<Deleted.Item> out, java.util.Set<Long> seen, Extractor.Monitor m, int depth) throws IOException {
+        if (depth > 40 || !seen.add(dir.first)) return;
+        if (m != null) {
+            if (m.cancelled()) return;
+            m.progress(out.size(), 0, path.isEmpty() ? "/" : path);
+        }
+        List<byte[]> es;
+        try {
+            es = entries(dir);
+        } catch (IOException e) {
+            if (gone) return;
+            throw e;
+        }
+        for (int i = 0; i < es.size(); i++) {
+            byte[] f = es.get(i);
+            int type = Bin.u8(f, 0), secondary = Bin.u8(f, 1);
+            if ((type != 0x85 && type != 0x05) || secondary < 2 || secondary > 18 || i + secondary >= es.size()) continue;
+            byte[] s = es.get(i + 1);
+            if ((Bin.u8(s, 0) & 0x7F) != 0x40) continue;
+            int nameLen = Bin.u8(s, 3);
+            StringBuilder name = new StringBuilder();
+            for (int k = 2; k <= secondary && name.length() < nameLen; k++) {
+                byte[] n = es.get(i + k);
+                if ((Bin.u8(n, 0) & 0x7F) != 0x41) break;
+                name.append(new String(n, 2, 30, StandardCharsets.UTF_16LE));
+            }
+            if (name.length() < nameLen || nameLen == 0) continue;
+            name.setLength(nameLen);
+            i += secondary;
+            boolean dead = gone || type == 0x05, isDir = (Bin.u16(f, 4) & 0x10) != 0;
+            Chain c = new Chain(Bin.u32(s, 20), Bin.u64(s, 24), Bin.u64(s, 8), (Bin.u8(s, 1) & 2) != 0);
+            if (c.first < 2 || c.first >= clusterCount + 2 || c.size <= 0 || c.size > totalBytes) continue;
+            if (isDir) {
+                deleted(path + "/" + name, c, dead, out, seen, m, depth + 1);
+                continue;
+            }
+            if (!dead) continue;
+            Deleted.Item d = item(c);
+            if (d == null) continue;
+            d.name = name.toString();
+            d.folder = path.isEmpty() ? "/" : path;
+            d.size = c.size;
+            d.mtime = time(Bin.u32(f, 12), Bin.u8(f, 23));
+            out.add(d);
+        }
+    }
+
+    /** A chain that is still written in the allocation table is followed; otherwise the clusters are supposed to follow one another. */
+    private Deleted.Item item(final Chain c) throws IOException {
+        List<long[]> where = new ArrayList<long[]>();
+        long need = (c.size + clusterBytes - 1) / clusterBytes;
+        boolean follow = !c.contiguous;
+        if (follow) {
+            long at = c.first, left = need;
+            while (left > 0 && at >= 2 && at < clusterCount + 2) {
+                addRun(where, heapPos + (at - 2) * clusterBytes, clusterBytes);
+                left--;
+                at = next(at);
+            }
+            follow = left == 0;
+        }
+        final Chain use = follow ? c : new Chain(c.first, c.size, c.valid, true);
+        if (!follow) {
+            if (c.first + need > clusterCount + 2) return null;
+            where.clear();
+            where.add(new long[] { heapPos + (c.first - 2) * clusterBytes, need * clusterBytes });
+        }
+        Deleted.Item d = new Deleted.Item() {
+            @Override void copy(OutputStream out, long max) throws IOException { ExFatFs.this.copy(use, out, max); }
+        };
+        d.guessed = !follow && !c.contiguous;
+        d.where.addAll(where);
+        return d;
+    }
+
     @Override public void copy(Entry file, OutputStream out, long max) throws IOException {
         if (!file.isFile()) throw new IOException(Lang.t("ce n'est pas un fichier : ") + file.path);
-        Chain c = (Chain) file.handle;
+        copy((Chain) file.handle, out, max);
+    }
+
+    private void copy(Chain c, OutputStream out, long max) throws IOException {
         long total = Math.min(c.size, max), valid = Math.min(c.valid, total);
         if (total == 0) return;
         if (valid > 0) copyChain(c, valid, out);
         // Past the valid length, the file reads as zeros.
+        if (valid == total) return;
         byte[] zero = new byte[1 << 16];
         for (long p = valid; p < total; p += zero.length) out.write(zero, 0, (int) Math.min(zero.length, total - p));
     }

@@ -5,7 +5,6 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -20,7 +19,13 @@ final class SquashFs extends FileSystem {
     private final long inodeTable, dirTable, fragTable, idTable, rootRef, bytesUsed, mkfsTime, inodes;
     private final int nIds, nFrags;
     private long[] ids;
-    private final Map<Long, byte[]> metaCache = new HashMap<Long, byte[]>();
+    private final Map<Long, byte[]> metaCache = new java.util.concurrent.ConcurrentHashMap<Long, byte[]>();
+    /** Fragment blocks hold the ends of many files: the last ones are kept decompressed. */
+    private final Map<Long, byte[]> fragments = new java.util.LinkedHashMap<Long, byte[]>(32, 0.75f, true) {
+        private static final long serialVersionUID = 1L;
+
+        @Override protected boolean removeEldestEntry(Map.Entry<Long, byte[]> e) { return size() > 32; }
+    };
 
     static FileSystem probe(DiskImage img, long start, long bytes) {
         try {
@@ -208,6 +213,8 @@ final class SquashFs extends FileSystem {
         return i;
     }
 
+    @Override boolean parallel() { return true; }
+
     @Override public String typeName() { return "SquashFS"; }
 
     private Entry entry(Entry dir, String name, Ino i) {
@@ -257,12 +264,29 @@ final class SquashFs extends FileSystem {
         return decompress(raw, Math.max(expect, blockSize));
     }
 
+    private byte[] fragment(long pos, long sizeField) throws IOException {
+        synchronized (fragments) {
+            byte[] f = fragments.get(pos);
+            if (f != null) return f;
+        }
+        byte[] f = block(pos, sizeField, blockSize);
+        synchronized (fragments) {
+            fragments.put(pos, f);
+        }
+        return f;
+    }
+
     @Override public void copy(Entry file, OutputStream out, long max) throws IOException {
         Ino i = (Ino) file.handle;
         if (i.blocks == null) return;
         long left = Math.min(i.size, max), pos = i.startBlock;
         for (long b : i.blocks) {
             if (left <= 0) break;
+            if (before(out, Math.min(left, blockSize))) {
+                left -= Math.min(left, blockSize);
+                pos += b & 0xFFFFFF;
+                continue;
+            }
             byte[] d = block(pos, b, blockSize);
             int n = (int) Math.min(left, Math.min(d.length, blockSize));
             out.write(d, 0, n);
@@ -278,7 +302,7 @@ final class SquashFs extends FileSystem {
             int blk = (int) (i.frag / 512), e = (int) (i.frag % 512);
             byte[] ptr = img.read(base + fragTable + 8L * blk, 8);
             byte[] entry = metaRead(Bin.u64(ptr, 0), 0, 16 * e, 16);
-            byte[] f = block(Bin.u64(entry, 0), Bin.u32(entry, 8), blockSize);
+            byte[] f = fragment(Bin.u64(entry, 0), Bin.u32(entry, 8));
             int n = (int) Math.min(left, f.length - i.fragOff);
             out.write(f, (int) i.fragOff, n);
             left -= n;

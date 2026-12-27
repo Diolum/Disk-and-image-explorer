@@ -177,6 +177,8 @@ final class UfsFs extends FileSystem {
 
     // ---------------------------------------------------------------- FileSystem
 
+    @Override boolean parallel() { return true; }
+
     @Override public String typeName() { return ufs2 ? "UFS2" : "UFS1"; }
 
     @Override public Entry root() throws IOException { return entry(null, "", inode(2)); }
@@ -206,11 +208,13 @@ final class UfsFs extends FileSystem {
     @Override public void copy(Entry file, OutputStream out, long max) throws IOException {
         Ino i = (Ino) file.handle;
         long left = Math.min(i.size, max), pos = 0;
-        byte[] buf = new byte[Math.max(bsize, 1 << 20)];
+        byte[] buf = buffer(left);
         while (left > 0) {
             int k = (int) Math.min(buf.length, left);
-            read(i, pos, buf, 0, k);
-            out.write(buf, 0, k);
+            if (!before(out, k)) {
+                read(i, pos, buf, 0, k);
+                out.write(buf, 0, k);
+            }
             pos += k;
             left -= k;
         }
